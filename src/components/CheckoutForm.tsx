@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, Mail, Phone, MapPin, Building, Globe, Compass, ShoppingBag, CreditCard, ArrowLeft, X, ShieldCheck, Sparkles } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Building, Globe, Compass, ShoppingBag, CreditCard, ArrowLeft, X, ShieldCheck } from 'lucide-react';
 import type { Product, StoreSettings } from '../types';
 import type { SavedAddress } from '../api/auth';
 import { createRazorpayPaymentLink } from '../api/payment';
@@ -632,30 +632,6 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
             </span>
           </div>
 
-          {/* Savings Callout Banner when COD is selected and UPI is enabled */}
-          {upiEnabled && paymentMethod === 'cod' && (
-            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300/80 p-3 rounded-2xl flex items-center justify-between gap-3 text-left shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <span className="text-base">⚡</span>
-                <div className="flex flex-col">
-                  <span className="text-[11px] font-black text-emerald-950">
-                    Pay Online & Save ₹{codFee}!
-                  </span>
-                  <span className="text-[9.5px] font-medium text-emerald-800">
-                    Avoid the ₹{codFee} COD convenience fee and get faster, priority dispatch.
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('razorpay_upi')}
-                className="bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shrink-0 transition-all cursor-pointer shadow-xs"
-              >
-                Pay Online
-              </button>
-            </div>
-          )}
-
           <div className="flex flex-col gap-2.5">
             {/* Razorpay UPI */}
             {upiEnabled && (
@@ -678,13 +654,9 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
               <div className="flex flex-col text-left flex-grow">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-black text-black">UPI Payment (GPay, PhonePe, Paytm, QR Code)</span>
-                  <span className="text-[8.5px] font-black text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
-                    <Sparkles size={10} />
-                    <span>SAVE ₹{codFee}</span>
-                  </span>
                 </div>
                 <span className="text-[9px] font-semibold text-gray-800 mt-0.5">
-                  Fast & zero COD handling fees. Instant payment via GPay, PhonePe, Paytm, BHIM & UPI QR.
+                  Instant payment via GPay, PhonePe, Paytm, BHIM &amp; UPI QR. Apply PREPAID15 for 15% off.
                 </span>
               </div>
             </label>
@@ -731,7 +703,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                     </span>
                   </div>
                   <span className="text-[9px] font-semibold text-gray-700 mt-0.5">
-                    Pay cash upon delivery (+ ₹{codFee} COD handling fee).{upiEnabled && <> <button type="button" onClick={(e) => { e.stopPropagation(); setPaymentMethod('razorpay_upi'); }} className="text-emerald-700 font-bold underline cursor-pointer">Pay online to save ₹{codFee}</button>.</>}
+                    Pay cash upon delivery (+ ₹{codFee} COD handling fee).
                   </span>
                 </div>
               </label>
@@ -928,16 +900,6 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
               <span>₹{grandTotal.toLocaleString('en-IN')}</span>
             </div>
           </div>
-
-          {upiEnabled && paymentMethod === 'cod' && (
-            <button
-              type="button"
-              onClick={() => setPaymentMethod('razorpay_upi')}
-              className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 text-center underline cursor-pointer"
-            >
-              Switch to UPI &amp; save ₹{codFee} COD fee
-            </button>
-          )}
 
           <button
             type="submit"
