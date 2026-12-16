@@ -152,7 +152,16 @@ function App() {
   // Cart & Wishlist state
   const [cart, setCart] = useState<Product[]>([]);
   const [wishlist, setWishlist] = useState<Product[]>([]);
-  const [buyNowItems, setBuyNowItems] = useState<Product[] | null>(null);
+  const [buyNowItems, setBuyNowItems] = useState<Product[] | null>(() => {
+    try {
+      const saved = sessionStorage.getItem('bk3d_buy_now_items');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return null;
+  });
   const [storeSettings, setStoreSettings] = useState<StoreSettings | null>(null);
   const [completedOrder, setCompletedOrder] = useState<any>(null);
   
@@ -330,6 +339,23 @@ function sanitizeForStorage(obj: any): any {
       try { sessionStorage.removeItem('bk3d_placed_order'); } catch (e) {}
     }
   }, [placedOrder]);
+
+  useEffect(() => {
+    if (buyNowItems && buyNowItems.length > 0) {
+      const compactItems = buyNowItems.map(({ gallery: _g, ...rest }) => rest);
+      try {
+        sessionStorage.setItem('bk3d_buy_now_items', JSON.stringify(sanitizeForStorage(compactItems)));
+      } catch {
+        const tinyItems = compactItems.map((it) => ({
+          ...it,
+          thumbnail: typeof it.thumbnail === 'string' && it.thumbnail.startsWith('data:') ? '' : it.thumbnail,
+        }));
+        safeSetStorage(sessionStorage, 'bk3d_buy_now_items', tinyItems);
+      }
+    } else {
+      try { sessionStorage.removeItem('bk3d_buy_now_items'); } catch (e) {}
+    }
+  }, [buyNowItems]);
 
   // Persistent Order History State
   const [orderHistory, setOrderHistory] = useState<any[]>(() => {

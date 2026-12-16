@@ -96,8 +96,8 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const couponValidation = appliedCoupon ? validateCheckoutCoupon(appliedCoupon, subtotal) : { valid: false, discountAmount: 0, message: '' };
   const couponDiscount = (paymentMethod === 'razorpay_upi' && couponValidation.valid) ? couponValidation.discountAmount : 0;
   const discountedSubtotal = Math.max(0, subtotal - couponDiscount);
-  const shippingCost = discountedSubtotal > threshold ? 0 : charge;
-  const codFeeCost = (paymentMethod === 'cod' && isCodAvailable) ? codFee : 0;
+  const shippingCost = calculatedCart.length === 0 ? 0 : (discountedSubtotal > threshold ? 0 : charge);
+  const codFeeCost = (calculatedCart.length > 0 && paymentMethod === 'cod' && isCodAvailable) ? codFee : 0;
   const grandTotal = discountedSubtotal + shippingCost + codFeeCost;
 
   const handleApplyCouponCode = (overrideCode?: string) => {
@@ -733,7 +733,18 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
           {/* Items List with Working Quantity Controls */}
           <div className="flex flex-col divide-y divide-gray-100 max-h-64 overflow-y-auto">
-            {groupedCart.map((group) => (
+            {groupedCart.length === 0 ? (
+              <div className="py-4 text-center flex flex-col items-center gap-2">
+                <p className="text-xs font-semibold text-gray-500">Your checkout bag is empty.</p>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="text-xs font-bold text-black underline cursor-pointer"
+                >
+                  Return to Shop
+                </button>
+              </div>
+            ) : groupedCart.map((group) => (
               <div key={group.group_id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-bold text-gray-950 truncate" title={group.title}>
@@ -903,7 +914,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
           <button
             type="submit"
-            disabled={isProcessingPayment || noPaymentMethodsAvailable}
+            disabled={isProcessingPayment || noPaymentMethodsAvailable || calculatedCart.length === 0}
             className="w-full py-3 bg-[#041E42] text-white rounded-xl text-xs font-bold hover:bg-[#082a56] disabled:bg-gray-400 transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <CreditCard size={14} />
