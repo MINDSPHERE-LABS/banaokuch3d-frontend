@@ -75,6 +75,7 @@ export interface StoreSettings {
   delivery_charge_threshold: number;
   delivery_charge: number;
   cod_enabled: boolean;
+  upi_enabled?: boolean;
   cod_fee?: number;
 }
 

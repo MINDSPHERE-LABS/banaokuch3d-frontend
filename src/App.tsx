@@ -1037,8 +1037,13 @@ function formatDateSafe(dateStr: any): string {
 
   const handleRemoveFromCheckout = (idx: number) => {
     if (buyNowItems) {
-      setBuyNowItems(null);
-      setActiveTab('home');
+      const nextItems = buyNowItems.filter((_, i) => i !== idx);
+      if (nextItems.length === 0) {
+        setBuyNowItems(null);
+        setActiveTab('home');
+      } else {
+        setBuyNowItems(nextItems);
+      }
     } else {
       const newCart = cart.filter((_, i) => i !== idx);
       syncCartChanges(newCart);
@@ -2571,7 +2576,18 @@ function formatDateSafe(dateStr: any): string {
               setActiveTab(wasBuyNow ? 'home' : 'cart');
             }}
             onRemoveItem={handleRemoveFromCheckout}
-            onSyncCart={(newCart) => syncCartChanges(newCart)}
+            onSyncCart={(newItems) => {
+              if (buyNowItems) {
+                if (newItems.length === 0) {
+                  setBuyNowItems(null);
+                  setActiveTab('home');
+                } else {
+                  setBuyNowItems(newItems);
+                }
+              } else {
+                syncCartChanges(newItems);
+              }
+            }}
             storeSettings={storeSettings || undefined}
             onSubmit={async (details) => {
               // Automatically save user profile name, email, and delivery address for future purchases

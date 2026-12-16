@@ -76,15 +76,19 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const charge = storeSettings?.delivery_charge ?? 70;
   const codFee = storeSettings?.cod_fee ?? 40;
   const codEnabled = storeSettings?.cod_enabled ?? true;
+  const upiEnabled = storeSettings?.upi_enabled ?? true;
 
   const isCodDisabledForCart = cart.some(item => Boolean(item.disable_cod));
   const isCodAvailable = codEnabled && !isCodDisabledForCart;
+  const noPaymentMethodsAvailable = !upiEnabled && !isCodAvailable;
 
   React.useEffect(() => {
-    if (!isCodAvailable && paymentMethod === 'cod') {
+    if (!upiEnabled && isCodAvailable && paymentMethod === 'razorpay_upi') {
+      setPaymentMethod('cod');
+    } else if (!isCodAvailable && upiEnabled && paymentMethod === 'cod') {
       setPaymentMethod('razorpay_upi');
     }
-  }, [isCodAvailable, paymentMethod]);
+  }, [upiEnabled, isCodAvailable, paymentMethod]);
 
   const calculatedCart = calculateCartItems(cart);
   const groupedCart = groupCalculatedCartItems(calculatedCart);
@@ -106,7 +110,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
     setCouponInput(codeToTry);
     setAppliedCoupon(codeToTry);
     saveCouponCode(codeToTry);
-    if (paymentMethod !== 'razorpay_upi') {
+    if (upiEnabled && paymentMethod !== 'razorpay_upi') {
       setPaymentMethod('razorpay_upi');
     }
     setCouponFeedback(`✓ ${res.message}`);
@@ -293,6 +297,11 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       stateVal: stateVal.trim(),
       pinCode: pinCode.trim()
     };
+
+    if (noPaymentMethodsAvailable) {
+      alert('No payment methods are currently enabled. Please contact support.');
+      return;
+    }
 
     if (paymentMethod === 'cod') {
       setIsProcessingPayment(true);
@@ -623,8 +632,8 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
             </span>
           </div>
 
-          {/* Savings Callout Banner when COD is selected */}
-          {paymentMethod === 'cod' && (
+          {/* Savings Callout Banner when COD is selected and UPI is enabled */}
+          {upiEnabled && paymentMethod === 'cod' && (
             <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300/80 p-3 rounded-2xl flex items-center justify-between gap-3 text-left shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="text-base">⚡</span>
@@ -649,6 +658,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
           <div className="flex flex-col gap-2.5">
             {/* Razorpay UPI */}
+            {upiEnabled && (
             <label 
               onClick={() => setPaymentMethod('razorpay_upi')}
               className={`flex items-start gap-3 p-3.5 border rounded-2xl cursor-pointer transition-all ${
@@ -678,6 +688,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 </span>
               </div>
             </label>
+            )}
 
             {/* Cash on Delivery option */}
             {isCodDisabledForCart ? (
@@ -720,227 +731,223 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                     </span>
                   </div>
                   <span className="text-[9px] font-semibold text-gray-700 mt-0.5">
-                    Pay cash upon delivery (+ ₹{codFee} COD handling fee). <button type="button" onClick={(e) => { e.stopPropagation(); setPaymentMethod('razorpay_upi'); }} className="text-emerald-700 font-bold underline cursor-pointer">Pay online to save ₹{codFee}</button>.
+                    Pay cash upon delivery (+ ₹{codFee} COD handling fee).{upiEnabled && <> <button type="button" onClick={(e) => { e.stopPropagation(); setPaymentMethod('razorpay_upi'); }} className="text-emerald-700 font-bold underline cursor-pointer">Pay online to save ₹{codFee}</button>.</>}
                   </span>
                 </div>
               </label>
             ) : null}
+
+            {noPaymentMethodsAvailable && (
+              <div className="p-3.5 border border-red-200 bg-red-50 rounded-2xl text-xs font-bold text-red-700">
+                Online UPI and COD are currently disabled for this checkout. Please contact support.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Right side: Order Summary Card (No Image Preview) */}
-      <div className="w-full lg:w-80 flex flex-col gap-4 self-start">
-        <div className="bg-white border border-gray-150 p-4 rounded-3xl flex flex-col gap-4">
-          <h3 className="text-xs font-black uppercase tracking-wider text-black border-b border-gray-100 pb-2.5 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <ShoppingBag size={14} className="text-black" />
+      {/* Right side: Simple Order Summary Card */}
+      <div className="w-full lg:w-96 flex flex-col gap-4 self-start">
+        <div className="bg-white border border-gray-200 p-5 rounded-2xl flex flex-col gap-4 shadow-xs">
+          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <h3 className="text-xs font-black uppercase tracking-wider text-gray-950 flex items-center gap-1.5">
+              <ShoppingBag size={14} className="text-gray-950" />
               <span>Order Summary</span>
-            </span>
-            <span className="text-[10px] font-bold text-gray-500">
+            </h3>
+            <span className="text-[11px] font-bold text-gray-500">
               {calculatedCart.length} {calculatedCart.length === 1 ? 'item' : 'items'}
             </span>
-          </h3>
+          </div>
 
-          {/* Clean Cart Items list - WITHOUT IMAGE PREVIEW */}
-          <div className="flex flex-col divide-y divide-gray-100 max-h-60 overflow-y-auto pr-1">
+          {/* Items List with Working Quantity Controls */}
+          <div className="flex flex-col divide-y divide-gray-100 max-h-64 overflow-y-auto">
             {groupedCart.map((group) => (
-              <div key={group.group_id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5">
-                <div className="flex-grow min-w-0 text-left">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <h4 className="text-[11px] font-extrabold text-black truncate leading-tight" title={group.title}>
-                      {group.title}
-                    </h4>
-                    {group.custom_photo && (
-                      <span className="text-[8px] font-bold bg-blue-50 text-blue-700 border border-blue-200 rounded px-1.5 py-0.2 shrink-0">
-                        📸 Photo Attached
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    {group.selected_size && (
-                      <span className="text-[8.5px] font-bold text-gray-500">
-                        📐 {group.selected_size}
-                      </span>
-                    )}
+              <div key={group.group_id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-xs font-bold text-gray-950 truncate" title={group.title}>
+                    {group.title}
+                  </h4>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {group.is_free ? (
-                      <div className="flex items-center gap-1">
-                        <span className="text-[8.5px] text-gray-400 line-through">₹{group.original_unit_price.toLocaleString('en-IN')}</span>
-                        <span className="text-[8px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full">FREE</span>
-                      </div>
+                      <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">FREE</span>
                     ) : (
-                      <span className="text-[9.5px] text-black font-black">
+                      <span className="text-xs font-black text-gray-900">
                         ₹{group.total_final_price.toLocaleString('en-IN')}
                       </span>
                     )}
+                    {group.selected_size && (
+                      <span className="text-[10px] font-medium text-gray-500">{group.selected_size}</span>
+                    )}
+                    {group.custom_photo && (
+                      <span className="text-[10px] font-semibold text-blue-700">• Photo attached</span>
+                    )}
                   </div>
                 </div>
 
-                {/* Quantity Controls (- QTY +) */}
-                <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-gray-50 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (group.cart_indices.length > 0) {
-                        onRemoveItem(group.cart_indices[group.cart_indices.length - 1]);
-                      }
-                    }}
-                    className="px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 hover:text-black transition-colors font-bold text-[10px] cursor-pointer"
-                    title="Decrease quantity"
-                  >
-                    -
-                  </button>
-                  <span className="px-1.5 py-0.5 text-[9px] font-black text-gray-900 select-none min-w-[14px] text-center">
-                    {group.quantity}
-                  </span>
-                  {onSyncCart && (
+                {/* Quantity Stepper (- QTY +) + Remove */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex items-center border border-gray-200 rounded-lg bg-gray-50">
                     <button
                       type="button"
                       onClick={() => {
-                        const itemToAdd: Product = { ...group.sample_item };
-                        delete (itemToAdd as any).cart_index;
-                        delete (itemToAdd as any).original_unit_price;
-                        delete (itemToAdd as any).final_price;
-                        delete (itemToAdd as any).is_free;
-                        delete (itemToAdd as any).offer_applied;
-                        onSyncCart([...cart, itemToAdd]);
+                        if (group.cart_indices.length > 0) {
+                          onRemoveItem(group.cart_indices[group.cart_indices.length - 1]);
+                        }
                       }}
-                      className="px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 hover:text-black transition-colors font-bold text-[10px] cursor-pointer"
-                      title="Increase quantity"
+                      className="w-7 h-7 flex items-center justify-center text-gray-700 hover:bg-gray-200 hover:text-black rounded-l-lg font-bold text-xs cursor-pointer transition-colors"
+                      aria-label="Decrease quantity"
                     >
-                      +
+                      −
                     </button>
-                  )}
-                </div>
+                    <span className="w-6 text-center text-xs font-black text-gray-950 select-none">
+                      {group.quantity}
+                    </span>
+                    {onSyncCart && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const itemToAdd: Product = { ...group.sample_item };
+                          delete (itemToAdd as any).cart_index;
+                          delete (itemToAdd as any).original_unit_price;
+                          delete (itemToAdd as any).final_price;
+                          delete (itemToAdd as any).is_free;
+                          delete (itemToAdd as any).offer_applied;
+                          onSyncCart([...cart, itemToAdd]);
+                        }}
+                        className="w-7 h-7 flex items-center justify-center text-gray-700 hover:bg-gray-200 hover:text-black rounded-r-lg font-bold text-xs cursor-pointer transition-colors"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    )}
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    group.cart_indices.forEach((idx) => onRemoveItem(idx));
-                  }}
-                  className="p-1 text-gray-400 hover:text-red-600 transition-colors shrink-0 cursor-pointer"
-                  title="Remove item"
-                >
-                  <X size={12} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onSyncCart) {
+                        const removeSet = new Set(group.cart_indices);
+                        onSyncCart(cart.filter((_, i) => !removeSet.has(i)));
+                      } else {
+                        group.cart_indices.forEach((idx) => onRemoveItem(idx));
+                      }
+                    }}
+                    className="p-1 text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
+                    title="Remove item"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
 
-          {/* Coupon Code Box */}
-          <div className="border-t border-gray-100 pt-3 flex flex-col gap-2">
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                placeholder="Coupon code (e.g. PREPAID15)"
-                className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-[11px] font-mono font-bold uppercase text-gray-900 placeholder:normal-case placeholder:font-sans placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-black"
-              />
-              {appliedCoupon ? (
+          {/* Simple Coupon Control (when UPI online payment is enabled) */}
+          {upiEnabled && (
+          <div className="border-t border-gray-100 pt-3">
+            {appliedCoupon && couponValidation.valid ? (
+              <div className="flex items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-mono font-black text-emerald-800">{appliedCoupon}</span>
+                  <span className="text-[11px] font-semibold text-emerald-700 ml-1.5">
+                    {paymentMethod === 'razorpay_upi' ? '15% off applied' : 'Select UPI to apply'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleRemoveCouponCode}
-                  className="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[10px] font-black uppercase cursor-pointer"
+                  className="text-[10px] font-bold text-red-600 hover:text-red-700 cursor-pointer shrink-0"
                 >
                   Remove
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleApplyCouponCode()}
-                  className="px-3 py-1.5 rounded-lg bg-gray-950 hover:bg-gray-800 text-white text-[10px] font-black uppercase cursor-pointer"
-                >
-                  Apply
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {CHECKOUT_COUPON_OFFERS.map((offer) => (
-                <button
-                  key={offer.code}
-                  type="button"
-                  onClick={() => handleApplyCouponCode(offer.code)}
-                  className={`text-[9.5px] font-mono font-bold px-2 py-0.5 rounded-md border border-dashed cursor-pointer transition-colors ${
-                    appliedCoupon === offer.code
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                      : 'bg-gray-50 border-gray-300 text-gray-700 hover:border-gray-500'
-                  }`}
-                >
-                  {offer.code} (15% OFF)
-                </button>
-              ))}
-            </div>
-            {couponFeedback && (
-              <p className={`text-[10px] font-bold ${appliedCoupon && couponValidation.valid ? 'text-emerald-700' : 'text-red-600'}`}>
-                {couponFeedback}
-              </p>
-            )}
-            {appliedCoupon && couponValidation.valid && paymentMethod === 'cod' && (
-              <p className="text-[10px] font-bold text-amber-700">
-                Select Online Payment (UPI) to apply your 15% coupon discount.
-              </p>
-            )}
-          </div>
-
-          {/* Price Calculations */}
-          <div className="border-t border-gray-100 pt-3 flex flex-col gap-2">
-            <div className="flex justify-between items-center text-[10px] font-black text-black">
-              <span>Cart Subtotal</span>
-              <span>₹{subtotal.toLocaleString('en-IN')}</span>
-            </div>
-            {couponDiscount > 0 && (
-              <div className="flex justify-between items-center text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
-                <span>Coupon ({appliedCoupon} · 15% OFF)</span>
-                <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
-              </div>
-            )}
-            <div className="flex justify-between items-center text-[10px] font-black text-black">
-              <span>Delivery Charges</span>
-              <span className="font-extrabold">{shippingCost === 0 ? 'FREE' : `₹${shippingCost}`}</span>
-            </div>
-            {paymentMethod === 'cod' && codFeeCost > 0 ? (
-              <div className="flex justify-between items-center text-[10px] font-black text-amber-800 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
-                <span>COD Convenience Fee</span>
-                <span>+ ₹{codFeeCost}</span>
               </div>
             ) : (
-              <div className="flex justify-between items-center text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
-                <span>Prepaid Savings</span>
-                <span className="font-extrabold text-emerald-800">Saved ₹{codFee} COD Fee</span>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="Promo code"
+                    className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold uppercase text-gray-900 placeholder:normal-case placeholder:font-sans placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleApplyCouponCode()}
+                    className="px-3.5 py-1.5 rounded-lg bg-gray-950 hover:bg-gray-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {CHECKOUT_COUPON_OFFERS.map((offer) => (
+                    <button
+                      key={offer.code}
+                      type="button"
+                      onClick={() => handleApplyCouponCode(offer.code)}
+                      className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-dashed border-gray-300 text-gray-700 hover:border-gray-600 cursor-pointer transition-colors"
+                    >
+                      {offer.code} (15% OFF)
+                    </button>
+                  ))}
+                </div>
+                {couponFeedback && (
+                  <p className="text-[10px] font-semibold text-red-600">{couponFeedback}</p>
+                )}
               </div>
             )}
-            <div className="flex justify-between items-center text-xs font-black text-black border-t border-gray-100 pt-2.5">
-              <span>Grand Total</span>
-              <span className="font-black text-black">₹{grandTotal.toLocaleString('en-IN')}</span>
+          </div>
+          )}
+
+          {/* Simple Totals */}
+          <div className="border-t border-gray-100 pt-3 flex flex-col gap-2 text-xs">
+            <div className="flex justify-between text-gray-600 font-medium">
+              <span>Subtotal</span>
+              <span className="font-bold text-gray-900">₹{subtotal.toLocaleString('en-IN')}</span>
+            </div>
+            {couponDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>Discount ({appliedCoupon})</span>
+                <span>−₹{couponDiscount.toLocaleString('en-IN')}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-gray-600 font-medium">
+              <span>Delivery</span>
+              <span className={`font-bold ${shippingCost === 0 ? 'text-emerald-700' : 'text-gray-900'}`}>
+                {shippingCost === 0 ? 'FREE' : `₹${shippingCost}`}
+              </span>
+            </div>
+            {paymentMethod === 'cod' && codFeeCost > 0 && (
+              <div className="flex justify-between text-amber-700 font-semibold">
+                <span>COD Fee</span>
+                <span>+₹{codFeeCost}</span>
+              </div>
+            )}
+            <div className="flex justify-between items-center border-t border-gray-100 pt-2.5 mt-0.5 text-sm font-black text-gray-950">
+              <span>Total</span>
+              <span>₹{grandTotal.toLocaleString('en-IN')}</span>
             </div>
           </div>
 
-          {/* COD Extra Savings Advice Banner */}
-          {paymentMethod === 'cod' && (
-            <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl text-center">
-              <p className="text-[9.5px] font-bold text-emerald-800">
-                💡 Tip: Pay online to save <span className="font-black text-emerald-950">₹{codFee}</span> on this order!
-              </p>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('razorpay_upi')}
-                className="text-[9.5px] font-black text-emerald-700 hover:text-emerald-900 underline mt-0.5 cursor-pointer"
-              >
-                Switch to UPI & Save ₹{codFee}
-              </button>
-            </div>
+          {upiEnabled && paymentMethod === 'cod' && (
+            <button
+              type="button"
+              onClick={() => setPaymentMethod('razorpay_upi')}
+              className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 text-center underline cursor-pointer"
+            >
+              Switch to UPI &amp; save ₹{codFee} COD fee
+            </button>
           )}
 
           <button
             type="submit"
-            disabled={isProcessingPayment}
-            className="w-full py-3 bg-[#041E42] text-white rounded-xl text-xs font-bold hover:bg-[#082a56] disabled:bg-gray-400 transition-colors flex items-center justify-center gap-1.5 shadow-sm mt-1 cursor-pointer"
+            disabled={isProcessingPayment || noPaymentMethodsAvailable}
+            className="w-full py-3 bg-[#041E42] text-white rounded-xl text-xs font-bold hover:bg-[#082a56] disabled:bg-gray-400 transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <CreditCard size={14} />
             <span>
-              {isProcessingPayment 
-                ? 'Connecting Payment Gateway...' 
+              {isProcessingPayment
+                ? 'Connecting Payment Gateway...'
                 : paymentMethod === 'razorpay_upi'
                   ? `Pay ₹${grandTotal.toLocaleString('en-IN')} via Razorpay UPI`
                   : `Place COD Order (₹${grandTotal.toLocaleString('en-IN')})`}
