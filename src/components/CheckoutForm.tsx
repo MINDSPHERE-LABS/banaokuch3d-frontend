@@ -267,7 +267,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
     }
 
     // Validate missing customization photo/info for custom items in cart
-    const missingInfoItem = cart.find(item => Boolean(item.has_custom_options && item.allow_photo_upload && !item.custom_photo));
+    const missingInfoItem = cart.find(item => Boolean(item.allow_photo_upload && !item.custom_photo));
     if (missingInfoItem) {
       alert(`⚠️ Please provide required customization information for "${missingInfoItem.title}". Upload your photo before placing the order.`);
       return;

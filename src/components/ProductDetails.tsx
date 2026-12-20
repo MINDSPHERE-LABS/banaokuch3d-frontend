@@ -100,7 +100,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
     availableSizes.length > 0 ? availableSizes[0] : null
   );
 
-  const REQUIRED_PHOTOS = 5;
+  const REQUIRED_PHOTOS = 1;
   const [customPhotos, setCustomPhotos] = useState<(string | null)[]>(Array(REQUIRED_PHOTOS).fill(null));
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
@@ -275,20 +275,20 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const uploadedCount = customPhotos.filter(Boolean).length;
 
   const getCustomizedProduct = (): Product => {
-    // Serialize all uploaded photos as JSON array string
-    const photosJson = JSON.stringify(customPhotos.filter(Boolean));
+    const uploadedList = customPhotos.filter((p): p is string => Boolean(p));
+    const photoValue = uploadedList.length === 1 ? uploadedList[0] : (uploadedList.length > 1 ? JSON.stringify(uploadedList) : undefined);
     return {
       ...product,
       price: unitPrice,
       discount_price: null,
       selected_size: selectedSize ? selectedSize.name : undefined,
-      custom_photo: photosJson || undefined
+      custom_photo: photoValue
     };
   };
 
   const validateAndExecute = (action: (p: Product, qty?: number) => void) => {
-    if (product.has_custom_options && product.allow_photo_upload && uploadedCount < REQUIRED_PHOTOS) {
-      setPhotoError(`⚠️ Please upload all ${REQUIRED_PHOTOS} photos before proceeding. (${uploadedCount}/${REQUIRED_PHOTOS} added)`);
+    if (product.allow_photo_upload && uploadedCount < REQUIRED_PHOTOS) {
+      setPhotoError('⚠️ Please upload your reference image or design before proceeding.');
       return;
     }
     setPhotoError(null);
@@ -542,102 +542,73 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               </div>
             )}
 
-            {/* Custom Photo Upload Section — 5 Photos Required */}
-            {Boolean(product.has_custom_options && product.allow_photo_upload) && (
+            {/* Custom Design / Image Upload Section (Custom 3D Prints) */}
+            {Boolean(product.allow_photo_upload) && (
               <div className="mb-5 rounded-2xl overflow-hidden border border-blue-100 bg-gradient-to-b from-blue-50/60 to-white">
-                {/* Header */}
-                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-blue-100">
+                <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-blue-100">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[11px] font-black uppercase tracking-wide text-slate-800 flex items-center gap-1.5">
-                      📸 Upload Your 5 Photos
+                      📸 Upload Your Custom Image / Design *
                     </span>
-                    <span className="text-[9.5px] text-slate-500 font-medium">All 5 photos are required to place your order</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {/* Progress pill */}
-                    <span className={`text-[9px] font-black px-2.5 py-1 rounded-full border ${
-                      uploadedCount === REQUIRED_PHOTOS
-                        ? 'bg-green-100 text-green-700 border-green-200'
-                        : 'bg-blue-100 text-blue-700 border-blue-200'
-                    }`}>
-                      {uploadedCount === REQUIRED_PHOTOS ? '✅ All set!' : `${uploadedCount} / ${REQUIRED_PHOTOS}`}
+                    <span className="text-[9.5px] text-slate-500 font-medium">
+                      Upload your logo, sketch, or photo for custom 3D printing
                     </span>
                   </div>
+                  <span className={`text-[9px] font-black px-2.5 py-1 rounded-full border shrink-0 ${
+                    uploadedCount >= REQUIRED_PHOTOS
+                      ? 'bg-green-100 text-green-700 border-green-200'
+                      : 'bg-blue-100 text-blue-700 border-blue-200'
+                  }`}>
+                    {uploadedCount >= REQUIRED_PHOTOS ? '✅ Uploaded' : 'Required'}
+                  </span>
                 </div>
 
-                {/* 5-Square Grid */}
-                <div className="grid grid-cols-5 gap-2 p-3">
-                  {customPhotos.map((photo, idx) => (
-                    <div key={idx} className="relative flex flex-col items-center gap-1">
-                      {photo ? (
-                        /* Filled slot — preview */
-                        <div className="relative w-full aspect-square rounded-none overflow-hidden border-2 border-green-400 shadow-sm group">
-                          <img
-                            src={photo}
-                            alt={`Photo ${idx + 1}`}
-                            className="w-full h-full object-cover"
-                          />
-                          {/* Overlay on hover */}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 flex-col">
-                            {/* Re-upload */}
-                            <label className="cursor-pointer bg-white/90 text-slate-800 text-[8px] font-bold px-2 py-0.5 rounded-none hover:bg-white transition">
-                              Change
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handlePhotoFileChange(idx)}
-                                className="hidden"
-                              />
-                            </label>
-                            {/* Remove */}
-                            <button
-                              type="button"
-                              onClick={() => handleRemovePhoto(idx)}
-                              className="bg-red-500 text-white text-[8px] font-bold px-2 py-0.5 rounded-none hover:bg-red-600 transition"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                          {/* Green check badge */}
-                          <div className="absolute top-1 right-1 w-4 h-4 bg-green-500 rounded-none flex items-center justify-center shadow">
-                            <span className="text-white text-[8px] font-black">✓</span>
-                          </div>
-                        </div>
-                      ) : (
-                        /* Empty slot */
-                        <label className={`w-full aspect-square flex flex-col items-center justify-center border-2 border-dashed rounded-none cursor-pointer transition-all select-none
-                          ${photoError ? 'border-red-400 bg-red-50 hover:border-red-500' : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-blue-50/50'}
-                        `}>
-                          <span className="text-xl leading-none mb-1">+</span>
-                          <span className="text-[8px] font-bold text-slate-500 leading-none">Photo {idx + 1}</span>
+                <div className="p-3">
+                  {customPhotos[0] ? (
+                    <div className="relative w-full h-44 bg-slate-900 rounded-xl overflow-hidden border-2 border-green-400 shadow-xs flex items-center justify-center group">
+                      <img
+                        src={customPhotos[0]}
+                        alt="Uploaded custom 3D print reference"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <label className="cursor-pointer bg-white/95 text-slate-900 text-[10px] font-bold px-2.5 py-1 rounded-lg shadow hover:bg-white transition">
+                          Change
                           <input
                             type="file"
                             accept="image/*"
-                            onChange={handlePhotoFileChange(idx)}
+                            onChange={handlePhotoFileChange(0)}
                             className="hidden"
                           />
                         </label>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(0)}
+                          className="bg-red-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg shadow hover:bg-red-700 transition cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
-                  ))}
-                </div>
-
-                {/* Progress bar */}
-                <div className="px-3 pb-3">
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${uploadedCount === REQUIRED_PHOTOS ? 'bg-green-500' : 'bg-blue-500'}`}
-                      style={{ width: `${(uploadedCount / REQUIRED_PHOTOS) * 100}%` }}
-                    />
-                  </div>
-                  {photoError && (
-                    <p className="mt-2 text-[9.5px] font-bold text-red-600 flex items-center gap-1">
-                      {photoError}
-                    </p>
+                  ) : (
+                    <label className={`w-full py-6 px-4 flex flex-col items-center justify-center border-2 border-dashed rounded-xl cursor-pointer transition-all select-none ${
+                      photoError ? 'border-red-400 bg-red-50 hover:border-red-500' : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-blue-50/50'
+                    }`}>
+                      <span className="text-2xl leading-none mb-1.5">📸</span>
+                      <span className="text-xs font-bold text-slate-800">Click to Upload Image / Logo</span>
+                      <span className="text-[10px] text-slate-500 mt-0.5">Supports JPG, PNG, WEBP, SVG</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoFileChange(0)}
+                        className="hidden"
+                      />
+                    </label>
                   )}
-                  {uploadedCount === REQUIRED_PHOTOS && (
-                    <p className="mt-1.5 text-[9.5px] font-bold text-green-700 flex items-center gap-1">
-                      ✅ All 5 photos uploaded — you're good to go!
+
+                  {photoError && (
+                    <p className="mt-2 text-[10px] font-bold text-red-600 flex items-center gap-1">
+                      {photoError}
                     </p>
                   )}
                 </div>

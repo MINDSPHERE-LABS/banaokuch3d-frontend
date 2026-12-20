@@ -384,7 +384,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                 {Boolean(product.allow_photo_upload) && (
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 flex items-center justify-between">
-                      <span>Upload Your Photo (For 3D Lithophane Printing) *</span>
+                      <span>Upload Your Custom Image / Design *</span>
                       <span className="text-[9px] font-semibold text-blue-700 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-100 dark:border-blue-900">REQUIRED</span>
                     </label>
 

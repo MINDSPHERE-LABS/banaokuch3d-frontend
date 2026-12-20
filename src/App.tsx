@@ -1214,12 +1214,7 @@ function formatDateSafe(dateStr: any): string {
   };
 
   const handleOpenPolaroid = () => {
-    const polaroidProd = productsList.find(isPolaroidProduct);
-    if (polaroidProd) {
-      openProductDetails(polaroidProd);
-    } else {
-      handleCategorySelect('Custom 3D Logo Upload');
-    }
+    handleCategorySelect('Custom 3D Prints');
   };
 
   const handleOpenAbout = () => {

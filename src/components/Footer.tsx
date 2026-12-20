@@ -123,7 +123,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li><button type="button" onClick={onOpenSplitNewArrivals} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">New Arrivals</button></li>
               <li><button type="button" onClick={onOpenSinglePosters} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">All 3D Creations</button></li>
               <li><button type="button" onClick={() => onCategoryClick?.('Desk Stand 3D Logos')} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Desk & Signage</button></li>
-              <li><button type="button" onClick={() => onCategoryClick?.('Custom 3D Logo Upload')} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Custom 3D Logo</button></li>
+              <li><button type="button" onClick={() => onCategoryClick?.('Custom 3D Prints')} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Custom 3D Prints</button></li>
               <li><button type="button" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Happy Customers</button></li>
               <li><a href="mailto:support@banaokuch3d.com" className="hover:text-[#e2b04c] transition-colors">Support</a></li>
             </ul>

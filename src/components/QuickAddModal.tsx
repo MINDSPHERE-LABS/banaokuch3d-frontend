@@ -147,7 +147,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     return map;
   }, [availableSizes, calculatedItems]);
 
-  const isPhotoRequired = Boolean(product.has_custom_options && product.allow_photo_upload);
+  const isPhotoRequired = Boolean(product.allow_photo_upload);
 
   const handleSubmit = () => {
     if (isPhotoRequired) {

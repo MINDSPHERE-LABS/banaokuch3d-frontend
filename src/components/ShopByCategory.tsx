@@ -14,7 +14,7 @@ const categories = [
   { name: "LED Backlit 3D Logos", icon: Home },
   { name: "3D Nameplates & Signage", icon: Hammer },
   { name: "3D Keychains & Badges", icon: Key },
-  { name: "Custom 3D Logo Upload", icon: Gift }
+  { name: "Custom 3D Prints", icon: Gift }
 ];
 
 interface ShopByCategoryProps {

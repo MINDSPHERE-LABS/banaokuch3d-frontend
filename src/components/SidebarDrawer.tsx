@@ -134,7 +134,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
                   if (onSelectPolaroid) {
                     onSelectPolaroid();
                   } else {
-                    handleCategoryClick('Custom 3D Logo Upload');
+                    handleCategoryClick('Custom 3D Prints');
                   }
                   onClose();
                 }}
@@ -142,7 +142,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
               >
                 <div className="flex items-center gap-2.5">
                   <span className="text-base">📸</span>
-                  <span>Custom 3D Logo Upload</span>
+                  <span>Custom 3D Prints</span>
                 </div>
                 <span className="text-[8.5px] font-black uppercase tracking-wider bg-amber-500 text-white px-2 py-0.5 rounded-full shadow-2xs">
                   NEW
@@ -345,7 +345,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
                 '3D Nameplates & Signage',
                 'LED Backlit 3D Logos',
                 '3D Keychains & Badges',
-                'Custom 3D Logo Upload',
+                'Custom 3D Prints',
                 'Customization'
               ].map((kit) => (
                 <button
