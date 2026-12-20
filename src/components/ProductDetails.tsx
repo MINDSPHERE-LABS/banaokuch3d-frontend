@@ -9,6 +9,7 @@ import { ProductCard } from './ProductCard';
 import { ProductMedia } from './ProductMedia';
 import {
   CHECKOUT_COUPON_OFFERS,
+  getProductOfferSummary,
   getSavedCouponCode,
   saveCouponCode
 } from '../utils/coupons';
@@ -154,6 +155,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       ? selectedSize.originalPrice
       : product.price;
   const hasDiscount = Boolean(displayActualPrice && unitPrice < displayActualPrice);
+  const offerSummary = getProductOfferSummary(unitPrice, product.offer_price, basePrice);
 
   // ── Offer-aware button price ──────────────────────────────────────────────
   // Apply the same Buy-X-Get-Y-Free formula as the cart, directly on quantity
@@ -447,7 +449,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
                 <TicketPercent size={16} className="shrink-0 text-emerald-700" />
                 <span>
-                  Get this as low as ₹{(product.offer_price && product.offer_price > 0 ? product.offer_price : Math.max(1, Math.round(unitPrice * 0.85))).toLocaleString('en-IN')}
+                  Get this as low as ₹{offerSummary.lowAsPrice.toLocaleString('en-IN')}
                 </span>
               </span>
               <ChevronRight size={16} className="shrink-0 text-emerald-700" />
@@ -858,6 +860,15 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               {CHECKOUT_COUPON_OFFERS.map((offer) => {
                 const isApplied = appliedCouponCode === offer.code;
                 const isExpanded = expandedOfferCode === offer.code;
+                const isOnlineOffer = offer.code === 'PREPAID15';
+                const displayPercent = isOnlineOffer ? offerSummary.discountPercent : offer.discountPercent;
+                const displayDiscountLabel = `${displayPercent}% OFF`;
+                const displayTitle = isOnlineOffer
+                  ? `Pay Online | Extra ${displayPercent}% off`
+                  : offer.title;
+                const displayDescription = isOnlineOffer
+                  ? `Pay online via UPI, Card, or NetBanking with code ${offer.code} to get it at ₹${offerSummary.lowAsPrice.toLocaleString('en-IN')} on ₹${unitPrice.toLocaleString('en-IN')} (${displayPercent}% off · Save ₹${offerSummary.savingsAmount.toLocaleString('en-IN')}) plus ₹0 COD fee.`
+                  : offer.description;
                 const stubGradient =
                   offer.accentTheme === 'emerald'
                     ? 'from-emerald-700 to-teal-800'
@@ -877,7 +888,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                         {offer.stubBadge}
                       </span>
                       <span className="text-sm sm:text-base font-display font-black leading-none">
-                        {offer.discountLabel}
+                        {displayDiscountLabel}
                       </span>
                     </div>
 
@@ -893,9 +904,16 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
 
                       <div className="flex items-start gap-2">
                         <Tag size={15} className="shrink-0 mt-0.5 text-gray-700" />
-                        <span className="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
-                          {offer.title}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="text-xs sm:text-sm font-bold text-gray-900 leading-snug block">
+                            {displayTitle}
+                          </span>
+                          {isOnlineOffer && offerSummary.savingsAmount > 0 && (
+                            <span className="text-[11px] font-semibold text-emerald-700 block mt-0.5">
+                              Get at ₹{offerSummary.lowAsPrice.toLocaleString('en-IN')} on ₹{unitPrice.toLocaleString('en-IN')} · Save ₹{offerSummary.savingsAmount.toLocaleString('en-IN')}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Coupon Code Pill + Copy/Apply */}
@@ -937,7 +955,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
 
                       {isExpanded && (
                         <p className="text-[11px] text-gray-600 leading-relaxed pt-1 border-t border-gray-100">
-                          {offer.description}
+                          {displayDescription}
                         </p>
                       )}
                     </div>

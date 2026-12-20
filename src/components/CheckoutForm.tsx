@@ -7,6 +7,7 @@ import { getEffectivePrice } from '../utils/price';
 import { calculateCartItems, groupCalculatedCartItems } from '../utils/cartOffers';
 import {
   CHECKOUT_COUPON_OFFERS,
+  getCheckoutOfferPercent,
   getSavedCouponCode,
   saveCouponCode,
   validateCheckoutCoupon
@@ -93,7 +94,10 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const calculatedCart = calculateCartItems(cart);
   const groupedCart = groupCalculatedCartItems(calculatedCart);
   const subtotal = calculatedCart.reduce((sum, item) => sum + item.final_price, 0);
-  const couponValidation = appliedCoupon ? validateCheckoutCoupon(appliedCoupon, subtotal) : { valid: false, discountAmount: 0, message: '' };
+  const displayOfferPercent = getCheckoutOfferPercent(calculatedCart);
+  const couponValidation = appliedCoupon
+    ? validateCheckoutCoupon(appliedCoupon, subtotal, calculatedCart)
+    : { valid: false, discountAmount: 0, effectivePercent: displayOfferPercent, message: '' };
   const couponDiscount = (paymentMethod === 'razorpay_upi' && couponValidation.valid) ? couponValidation.discountAmount : 0;
   const discountedSubtotal = Math.max(0, subtotal - couponDiscount);
   const shippingCost = calculatedCart.length === 0 ? 0 : (discountedSubtotal > threshold ? 0 : charge);
@@ -102,7 +106,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
   const handleApplyCouponCode = (overrideCode?: string) => {
     const codeToTry = (overrideCode ?? couponInput).trim().toUpperCase();
-    const res = validateCheckoutCoupon(codeToTry, subtotal);
+    const res = validateCheckoutCoupon(codeToTry, subtotal, calculatedCart);
     if (!res.valid) {
       setCouponFeedback(res.message);
       return;
@@ -656,7 +660,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   <span className="text-xs font-black text-black">UPI Payment (GPay, PhonePe, Paytm, QR Code)</span>
                 </div>
                 <span className="text-[9px] font-semibold text-gray-800 mt-0.5">
-                  Instant payment via GPay, PhonePe, Paytm, BHIM &amp; UPI QR. Apply PREPAID15 for 15% off.
+                  Instant payment via GPay, PhonePe, Paytm, BHIM &amp; UPI QR. Apply PREPAID15 for {displayOfferPercent}% off.
                 </span>
               </div>
             </label>
@@ -833,7 +837,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 <div className="min-w-0">
                   <span className="text-[11px] font-mono font-black text-emerald-800">{appliedCoupon}</span>
                   <span className="text-[11px] font-semibold text-emerald-700 ml-1.5">
-                    {paymentMethod === 'razorpay_upi' ? '15% off applied' : 'Select UPI to apply'}
+                    {paymentMethod === 'razorpay_upi' ? `${couponValidation.effectivePercent}% off applied` : 'Select UPI to apply'}
                   </span>
                 </div>
                 <button
@@ -870,7 +874,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                       onClick={() => handleApplyCouponCode(offer.code)}
                       className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-dashed border-gray-300 text-gray-700 hover:border-gray-600 cursor-pointer transition-colors"
                     >
-                      {offer.code} (15% OFF)
+                      {offer.code} ({offer.code === 'PREPAID15' ? displayOfferPercent : offer.discountPercent}% OFF)
                     </button>
                   ))}
                 </div>
