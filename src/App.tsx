@@ -66,21 +66,12 @@ const HERO_SLIDES = [
 ];
 
 function App() {
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
   const newArrivalsSliderRef = useRef<HTMLDivElement>(null);
-
-  // Initial site splash buffer timer - instant 50ms transition
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsInitialLoading(false);
-    }, 50);
-    return () => clearTimeout(timer);
-  }, []);
 
   // Real-time storefront browsing visitor tracker
   useEffect(() => {
@@ -934,11 +925,6 @@ function formatDateSafe(dateStr: any): string {
     }
   };
 
-  // Initial fetch and reset when category or search changes
-  useEffect(() => {
-    fetchPage(0, true);
-  }, [searchQuery, selectedCategory]);
-
   // Add/Remove Interactions
   const handleAddToCart = (product: Product, quantity: number = 1) => {
     if (product.has_custom_options && product.allow_photo_upload && !product.custom_photo) {
@@ -1375,9 +1361,6 @@ function formatDateSafe(dateStr: any): string {
       ) : (
         <SEO />
       )}
-
-      {/* Brand Initial Splash Buffer */}
-      {isInitialLoading && <BrandBuffer fullScreen message="Buffering Banaokuch3D Store..." />}
 
       {/* 1. Modern Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md transition-all select-none">
