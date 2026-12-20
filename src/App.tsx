@@ -473,18 +473,20 @@ function formatDateSafe(dateStr: any): string {
 
           try {
             const userOrders = await fetchUserOrders(token);
-            const formattedOrders = (Array.isArray(userOrders) ? userOrders : []).map((ord: any) => ({
-              orderId: ord.order_id || ord.orderId || 'PO-ORDER',
-              items: Array.isArray(ord.items) ? ord.items : [],
-              grandTotal: ord.grand_total || ord.grandTotal || 0,
-              date: formatDateSafe(ord.created_at || ord.date),
-              status: ord.status || 'Processing',
-              payment_status: ord.payment_status || (ord.payment_method === 'Cash on Delivery' ? 'pending' : (ord.status === 'Processing' || ord.status === 'Paid' ? 'paid' : 'pending')),
-              short_url: ord.short_url || ord.payment_url || '',
-              phone: ord.phone || '',
-              address: ord.address || '',
-              tracking_id: ord.tracking_id || ''
-            }));
+            const formattedOrders = (Array.isArray(userOrders) ? userOrders : [])
+              .map((ord: any) => ({
+                orderId: ord.order_id || ord.orderId || 'PO-ORDER',
+                items: Array.isArray(ord.items) ? ord.items : [],
+                grandTotal: ord.grand_total || ord.grandTotal || 0,
+                date: formatDateSafe(ord.created_at || ord.date),
+                status: ord.status || 'Processing',
+                payment_method: ord.payment_method || '',
+                payment_status: ord.payment_status || (ord.payment_method === 'Cash on Delivery' ? 'pending' : (ord.status === 'Processing' || ord.status === 'Paid' ? 'paid' : 'pending')),
+                phone: ord.phone || '',
+                address: ord.address || '',
+                tracking_id: ord.tracking_id || ''
+              }))
+              .filter((ord: any) => !(ord.status === 'Pending Payment' || (ord.payment_status === 'pending' && ord.payment_method !== 'Cash on Delivery')));
             setOrderHistory(formattedOrders);
           } catch (e) {
             console.error("Order history fetch failed:", e);
@@ -2452,109 +2454,89 @@ function formatDateSafe(dateStr: any): string {
               {/* Order History */}
               <div className="mt-2 text-left">
                 <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 select-none">Order History</h3>
-                {orderHistory.length === 0 ? (
-                  <div className="bg-[#faf9f6] p-6 rounded-3xl text-center border border-dashed border-gray-200">
-                    <span className="text-xs text-gray-500 font-semibold">No previous orders found.</span>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {orderHistory.map((order, idx) => (
-                      <div key={idx} className="bg-white border border-gray-150 p-4.5 rounded-3xl flex flex-col gap-3">
-                        <div className="flex justify-between items-start">
-                          <div className="min-w-0 flex-grow text-left">
-                            <span className="text-[9px] font-black text-black uppercase block">Order #{order.orderId}</span>
-                            <h4 className="text-xs font-black text-black mt-1 truncate pr-2">
-                              {order.items.map((it: any) => it.title).join(', ')}
-                            </h4>
-                            <span className="text-[8px] font-semibold text-gray-500 block mt-0.5">{order.date}</span>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="text-xs font-black text-black block">₹{order.grandTotal.toLocaleString('en-IN')}</span>
-                          </div>
-                        </div>
-
-                        {/* Customer phone and address details */}
-                        {(order.phone || order.address || order.tracking_id) && (
-                          <div className="text-[9.5px] border-t border-gray-100 pt-2 flex flex-col gap-1 text-black font-semibold">
-                            {order.tracking_id && (
-                              <div className="flex items-center gap-1.5 text-blue-900 bg-blue-50 border border-blue-100 px-2 py-1 rounded-lg">
-                                <span>🚚 Tracking ID:</span>
-                                <span className="font-mono font-bold">{order.tracking_id}</span>
-                              </div>
-                            )}
-                            {order.phone && (
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-gray-500 font-bold">Mobile:</span>
-                                <span>{order.phone}</span>
-                              </div>
-                            )}
-                            {order.address && (
-                              <div className="flex items-start gap-1.5">
-                                <span className="text-gray-500 font-bold">Address:</span>
-                                <span className="leading-normal">{order.address}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Status notification & Continue Payment option */}
-                        <div className="border-t border-gray-100 pt-2.5 flex flex-wrap items-center justify-between gap-2">
-                          {(order.payment_status === 'pending' || order.status === 'Pending Payment') ? (
-                            <>
-                              <span className="text-[9.5px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full flex items-center gap-1">
-                                <span>⏳</span>
-                                <span>Payment Pending</span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const redirectUrl = order.short_url || order.payment_url;
-                                  if (redirectUrl) {
-                                    window.location.href = redirectUrl;
-                                    return;
-                                  }
-                                  if (token) {
-                                    try {
-                                      showToast("Redirecting to Razorpay payment gateway...");
-                                      const { createRazorpayPaymentLink } = await import('./api/payment');
-                                      const linkRes = await createRazorpayPaymentLink(token, {
-                                        amount: order.grandTotal,
-                                        receipt: order.orderId,
-                                        name: userProfile?.name || 'Customer',
-                                        email: userProfile?.email || '',
-                                        phone: userProfile?.phone || order.phone || '',
-                                        callback_url: window.location.origin,
-                                        address: order.address || 'Address',
-                                        items: order.items || []
-                                      });
-                                      if (linkRes?.short_url) {
-                                        window.location.href = linkRes.short_url;
-                                      }
-                                    } catch (e: any) {
-                                      alert(e.message || "Failed to generate payment link.");
-                                    }
-                                  }
-                                }}
-                                className="text-[10.5px] font-black text-white bg-[#041E42] hover:bg-[#082a56] px-3 py-1.5 rounded-xl flex items-center gap-1 shadow-xs transition-all cursor-pointer"
-                              >
-                                <span>💳 Continue Payment</span>
-                              </button>
-                            </>
-                          ) : order.status === 'Processing' ? (
-                            <span className="text-[9px] font-black text-green-700 bg-green-50 border border-green-200 px-2.5 py-1 rounded-full flex items-center gap-1">
-                              <span>💬</span>
-                              <span>Tracking details will be shared on WhatsApp</span>
-                            </span>
-                          ) : (
-                            <span className="text-[9px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full uppercase">
-                              {order.status}
-                            </span>
-                          )}
-                        </div>
+                {(() => {
+                  const visibleOrders = orderHistory.filter((ord) => {
+                    const isPendingOnline =
+                      ord.status === 'Pending Payment' ||
+                      (ord.payment_status === 'pending' && ord.payment_method !== 'Cash on Delivery');
+                    return !isPendingOnline;
+                  });
+                  if (visibleOrders.length === 0) {
+                    return (
+                      <div className="bg-[#faf9f6] p-6 rounded-3xl text-center border border-dashed border-gray-200">
+                        <span className="text-xs text-gray-500 font-semibold">No previous orders found.</span>
                       </div>
-                    ))}
-                  </div>
-                )}
+                    );
+                  }
+                  return (
+                    <div className="flex flex-col gap-3">
+                      {visibleOrders.map((order, idx) => {
+                        const isCod = order.payment_method === 'Cash on Delivery';
+                        const totalText = Number(order.grandTotal || 0).toLocaleString('en-IN');
+                        return (
+                          <div key={order.orderId || idx} className="bg-white border border-gray-150 p-4.5 rounded-3xl flex flex-col gap-3">
+                            <div className="flex justify-between items-start gap-2">
+                              <div className="min-w-0 flex-grow text-left">
+                                <span className="text-[9px] font-black text-black uppercase block">Order #{order.orderId}</span>
+                                <h4 className="text-xs font-black text-black mt-1 truncate pr-2">
+                                  {order.items.map((it: any) => it.title).join(', ')}
+                                </h4>
+                                <span className="text-[8px] font-semibold text-gray-500 block mt-0.5">{order.date}</span>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-xs font-black text-black block">₹{totalText}</span>
+                                <span className={`text-[9px] font-extrabold uppercase tracking-wide block mt-0.5 ${isCod ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                  {isCod ? 'COD' : 'Total Paid'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Customer phone and address details */}
+                            {(order.phone || order.address || order.tracking_id) && (
+                              <div className="text-[9.5px] border-t border-gray-100 pt-2 flex flex-col gap-1 text-black font-semibold">
+                                {order.tracking_id && (
+                                  <div className="flex items-center gap-1.5 text-blue-900 bg-blue-50 border border-blue-100 px-2 py-1 rounded-lg">
+                                    <span>🚚 Tracking ID:</span>
+                                    <span className="font-mono font-bold">{order.tracking_id}</span>
+                                  </div>
+                                )}
+                                {order.phone && (
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-gray-500 font-bold">Mobile:</span>
+                                    <span>{order.phone}</span>
+                                  </div>
+                                )}
+                                {order.address && (
+                                  <div className="flex items-start gap-1.5">
+                                    <span className="text-gray-500 font-bold">Address:</span>
+                                    <span className="leading-normal">{order.address}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Order confirmation / fulfillment status */}
+                            <div className="border-t border-gray-100 pt-2.5 flex flex-wrap items-center justify-between gap-2">
+                              <span className={`text-[9px] font-black px-2.5 py-1 rounded-full border ${isCod ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
+                                {isCod ? `Cash on Delivery · ₹${totalText}` : `Total Paid · ₹${totalText}`}
+                              </span>
+                              {order.status === 'Processing' ? (
+                                <span className="text-[9px] font-black text-green-700 bg-green-50 border border-green-200 px-2.5 py-1 rounded-full flex items-center gap-1">
+                                  <span>💬</span>
+                                  <span>Tracking details will be shared on WhatsApp</span>
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full uppercase">
+                                  {order.status}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
