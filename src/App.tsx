@@ -1634,7 +1634,6 @@ function formatDateSafe(dateStr: any): string {
               allProducts={catalogProducts.length > 0 ? catalogProducts : productsList}
               wishlist={wishlist}
               token={token}
-              onRequireAuth={() => setAuthModalOpen(true)}
               onAddToCart={handleAddToCart}
               onAddToWishlist={handleAddToWishlist}
               onBuyNow={handleBuyNow}

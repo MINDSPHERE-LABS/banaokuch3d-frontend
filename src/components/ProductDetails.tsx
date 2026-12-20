@@ -22,7 +22,6 @@ interface ProductDetailsProps {
   allProducts?: Product[];
   wishlist?: Product[];
   token?: string | null;
-  onRequireAuth?: () => void;
   onAddToCart: (product: Product, quantity?: number) => void;
   onAddToWishlist: (product: Product) => void;
   onBuyNow: (product: Product, quantity?: number) => void;
@@ -38,7 +37,6 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   allProducts = [],
   wishlist = [],
   token,
-  onRequireAuth,
   onAddToCart,
   onAddToWishlist,
   onBuyNow,
@@ -744,9 +742,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       {/* 2. Product Ratings & Reviews (Verified Buyers Only) */}
       <ProductRatingsReviews
         productId={String(product.id || product._id || product.slug)}
-        productTitle={product.title}
         token={token}
-        onRequireAuth={onRequireAuth}
       />
 
       {/* 3. Customer Feedback Carousel */}
@@ -800,14 +796,9 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       {topProducts.length > 0 && (
         <section className="border-t border-gray-100 pt-10 text-left select-none">
           <div className="mb-5 pb-2 border-b border-gray-150 flex items-end justify-between gap-3">
-            <div>
-              <span className="inline-block text-[10px] font-black uppercase tracking-widest text-[#041E42] bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full mb-1.5">
-                COMPLETE CATALOG
-              </span>
-              <h3 className="text-xl sm:text-2xl font-display font-black text-gray-950 uppercase tracking-tight">
-                Top Products
-              </h3>
-            </div>
+            <h3 className="text-xl sm:text-2xl font-display font-black text-gray-950 uppercase tracking-tight">
+              Top Products
+            </h3>
             <span className="text-xs font-bold text-gray-500">
               {topProducts.length} Products
             </span>
