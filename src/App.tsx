@@ -189,6 +189,7 @@ function App() {
     } catch (e) {}
     return [];
   });
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>(() => productsList);
   const [skip, setSkip] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -905,6 +906,7 @@ function formatDateSafe(dateStr: any): string {
       if (isReset || isHomeCatalog) {
         setProductsList(safeData);
         if (safeData.length > 0 && isHomeCatalog) {
+          setCatalogProducts(safeData);
           safeSetStorage(localStorage, 'bk3d_cached_products_v4', safeData);
         }
         setHasMore(!isHomeCatalog && safeData.length === ITEMS_PER_PAGE);
@@ -1629,13 +1631,22 @@ function formatDateSafe(dateStr: any): string {
           <div>
             <ProductDetails
               product={selectedProduct}
-              allProducts={productsList}
+              allProducts={catalogProducts.length > 0 ? catalogProducts : productsList}
+              wishlist={wishlist}
+              token={token}
+              onRequireAuth={() => setAuthModalOpen(true)}
               onAddToCart={handleAddToCart}
               onAddToWishlist={handleAddToWishlist}
               onBuyNow={handleBuyNow}
               onViewDetails={openProductDetails}
               onQuickAdd={setQuickAddProduct}
               onRefundClick={handleOpenRefund}
+              onViewAllBestSellers={() => {
+                setSearchQuery('');
+                setSelectedCategory(null);
+                setActiveTab('search');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               isWishlisted={wishlist.some((p) => (p.id || p._id) === (selectedProduct.id || selectedProduct._id))}
             />
 

@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { Product } from '../types';
-import { 
-  ShoppingBag, ChevronLeft, ChevronRight, CreditCard, 
+import {
+  ShoppingBag, ChevronLeft, ChevronRight, CreditCard,
   Plus, Minus, Maximize2, X, ZoomIn, ZoomOut,
-  TicketPercent, Info, IndianRupee, ArrowLeftRight, Truck, Tag, Check, Copy
+  TicketPercent, Info, IndianRupee, ArrowLeftRight, Truck, Tag, Check, Copy, ArrowRight
 } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { ProductMedia } from './ProductMedia';
+import { ProductRatingsReviews } from './ProductRatingsReviews';
+import { CustomerReviews } from './CustomerReviews';
 import {
   CHECKOUT_COUPON_OFFERS,
   getProductOfferSummary,
@@ -17,24 +19,32 @@ import {
 interface ProductDetailsProps {
   product: Product;
   allProducts?: Product[];
+  wishlist?: Product[];
+  token?: string | null;
+  onRequireAuth?: () => void;
   onAddToCart: (product: Product, quantity?: number) => void;
   onAddToWishlist: (product: Product) => void;
   onBuyNow: (product: Product, quantity?: number) => void;
   onViewDetails?: (product: Product) => void;
   onQuickAdd?: (product: Product) => void;
   onRefundClick?: () => void;
+  onViewAllBestSellers?: () => void;
   isWishlisted?: boolean;
 }
 
 export const ProductDetails: React.FC<ProductDetailsProps> = ({
   product,
   allProducts = [],
+  wishlist = [],
+  token,
+  onRequireAuth,
   onAddToCart,
   onAddToWishlist,
   onBuyNow,
   onViewDetails,
   onQuickAdd,
-  onRefundClick
+  onRefundClick,
+  onViewAllBestSellers
 }) => {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -116,7 +126,6 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       navigator.clipboard.writeText(code).catch(() => {});
     }
   };
-  const sliderRef = useRef<HTMLDivElement>(null);
   const actionButtonsRef = useRef<HTMLDivElement>(null);
   const [showMobileStickyBar, setShowMobileStickyBar] = useState(false);
 
@@ -298,21 +307,40 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
     action(itemToAdd, quantity);
   };
 
-  // Sample up to 10 random products across all categories for Related Products
-  const relatedProducts = React.useMemo(() => {
-    const pId = product.id || product._id;
-    const filtered = allProducts.filter(p => (p.id || p._id) !== pId);
-    // Shuffle array
-    const shuffled = [...filtered].sort(() => 0.5 - Math.random());
-    return shuffled.slice(0, 10);
-  }, [allProducts, product]);
-
-  const scrollSlider = (direction: 'left' | 'right') => {
-    if (sliderRef.current) {
-      const scrollAmount = direction === 'left' ? -300 : 300;
-      sliderRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+  // Best Sellers grid (at least 6 products)
+  const bestSellerProducts = React.useMemo(() => {
+    const seen = new Set<string>();
+    const result: Product[] = [];
+    const addUnique = (p: Product) => {
+      const key = String(p.id || p._id || p.slug || p.title);
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(p);
+      }
+    };
+    const markedBest = allProducts.filter((p) => Boolean(p.best_seller));
+    markedBest.forEach(addUnique);
+    if (result.length < 6) {
+      allProducts.forEach((p) => {
+        if (result.length < 6) addUnique(p);
+      });
     }
-  };
+    return result.slice(0, 6);
+  }, [allProducts]);
+
+  // Top Products (show all products till the end)
+  const topProducts = React.useMemo(() => {
+    const score = (p: Product) =>
+      (p.best_seller ? 4 : 0) + (p.featured ? 2 : 0) + (p.new_arrival ? 1 : 0);
+    return [...allProducts].sort((a, b) => score(b) - score(a));
+  }, [allProducts]);
+
+  const wishlistIdSet = React.useMemo(() => {
+    return new Set(wishlist.map((w) => String(w.id || w._id || w.slug || '')));
+  }, [wishlist]);
+
+  const isProdWishlisted = (p: Product) =>
+    wishlistIdSet.has(String(p.id || p._id || p.slug || ''));
 
   const accordions = [
     {
@@ -715,106 +743,96 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
         </div>
       </div>
 
-      {/* 2. Related Products Horizontal Carousel (10 Random Products across all categories) */}
-      {relatedProducts.length > 0 && (
-        <div className="border-t border-gray-100 pt-8 mt-4 text-left">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg sm:text-xl font-display font-black text-gray-955 uppercase tracking-tight">
-              Related 3D Printed Logos
+      {/* 2. Product Ratings & Reviews (Verified Buyers Only) */}
+      <ProductRatingsReviews
+        productId={String(product.id || product._id || product.slug)}
+        productTitle={product.title}
+        token={token}
+        onRequireAuth={onRequireAuth}
+      />
+
+      {/* 3. Customer Feedback Carousel */}
+      <div className="-mx-4 sm:-mx-6 lg:-mx-8">
+        <CustomerReviews />
+      </div>
+
+      {/* 4. Best Sellers Product Grid (At least 6 products + View All below) */}
+      {bestSellerProducts.length > 0 && (
+        <section className="border-t border-gray-100 pt-10 text-left select-none">
+          <div className="mb-5 pb-2 border-b border-gray-150">
+            <span className="inline-block text-[10px] font-black uppercase tracking-widest text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full mb-1.5">
+              MOST LOVED
+            </span>
+            <h3 className="text-xl sm:text-2xl font-display font-black text-gray-950 uppercase tracking-tight">
+              Best Sellers
             </h3>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => scrollSlider('left')}
-                className="p-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-                aria-label="Previous related products"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                onClick={() => scrollSlider('right')}
-                className="p-2 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-                aria-label="Next related products"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
           </div>
 
-          <div 
-            ref={sliderRef}
-            className="flex items-stretch gap-4 overflow-x-auto pb-4 no-scrollbar scroll-smooth"
-          >
-            {relatedProducts.map((relProd) => (
-              <div 
-                key={relProd.id || relProd._id || relProd.slug} 
-                className="w-56 sm:w-72 shrink-0"
-              >
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 items-stretch">
+            {bestSellerProducts.map((bsProd) => (
+              <div key={bsProd.id || bsProd._id || bsProd.slug} className="h-full">
                 <ProductCard
-                  product={relProd}
+                  product={bsProd}
                   onAddToCart={onAddToCart}
                   onBuyNow={onBuyNow}
                   onAddToWishlist={onAddToWishlist}
                   onViewDetails={onViewDetails}
                   onQuickAdd={onQuickAdd}
-                  isWishlisted={false}
+                  isWishlisted={isProdWishlisted(bsProd)}
+                  showQuickAdd={true}
                 />
               </div>
             ))}
           </div>
-        </div>
+
+          <div className="mt-7 flex justify-center">
+            <button
+              type="button"
+              onClick={() => onViewAllBestSellers?.()}
+              className="px-7 py-3 rounded-xl bg-black hover:bg-gray-800 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+            >
+              <span>View All</span>
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </section>
       )}
 
-      {/* 3. Customer Community Showcase Collage (Masonry Layout with Dynamic Variable Aspect Ratios) */}
-      <div className="border-t border-gray-100 pt-10 mt-6 text-left select-none">
-        <div className="mb-6 flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#041E42] bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
-              COMMUNITY SANCTUARIES
+      {/* 5. Top Products (All products till the end) */}
+      {topProducts.length > 0 && (
+        <section className="border-t border-gray-100 pt-10 text-left select-none">
+          <div className="mb-5 pb-2 border-b border-gray-150 flex items-end justify-between gap-3">
+            <div>
+              <span className="inline-block text-[10px] font-black uppercase tracking-widest text-[#041E42] bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full mb-1.5">
+                COMPLETE CATALOG
+              </span>
+              <h3 className="text-xl sm:text-2xl font-display font-black text-gray-950 uppercase tracking-tight">
+                Top Products
+              </h3>
+            </div>
+            <span className="text-xs font-bold text-gray-500">
+              {topProducts.length} Products
             </span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-display font-black text-gray-950 uppercase tracking-tight">
-            Where Our Art Finds Its Home
-          </h3>
-          <p className="text-xs sm:text-sm text-gray-600 font-medium">
-            Real rooms, gaming setups, and creative spaces brought to life by the Banaokuch3D community.
-          </p>
-        </div>
 
-        {/* Dynamic Masonry Collage Grid - Variable image sizes with seamless interlocking columns */}
-        <div className="columns-2 sm:columns-3 md:columns-4 gap-3.5 space-y-3.5">
-          {[
-            { src: '/customers-review-images/mock-up-2.webp', aspect: 'aspect-[4/5]', caption: 'Gaming Setup Sanctuary ♥' },
-            { src: '/customers-review-images/spiderman_Master_A3_19844x7016.png', aspect: 'aspect-[16/9]', caption: 'Custom Wall Logo Display ♥' },
-            { src: '/customers-review-images/59_jpg.webp', aspect: 'aspect-[3/4]', caption: 'Bedroom Wall Centerpiece ♥' },
-            { src: '/customers-review-images/poster_A3_L_01.png', aspect: 'aspect-[4/3]', caption: 'Large 14" 3D Wall Logo ♥' },
-            { src: '/customers-review-images/spiderman_Panel_01.png', aspect: 'aspect-[3/4]', caption: 'Comic Art Frame ♥' },
-            { src: '/customers-review-images/download.jpg', aspect: 'aspect-[1/1]', caption: 'Cozy Workspace Vibe ♥' },
-            { src: '/customers-review-images/ironman_master_4961x10524.png', aspect: 'aspect-[9/16]', caption: 'Desk & Wall 3D Logo Setup ♥' },
-            { src: '/customers-review-images/spiderman_Panel_02.png', aspect: 'aspect-[4/5]', caption: 'Superhero Collection ♥' },
-            { src: '/customers-review-images/spiderman_Panel_03.png', aspect: 'aspect-[3/4]', caption: 'Framed Art Piece ♥' }
-          ].map((item, idx) => (
-            <div 
-              key={idx} 
-              className={`relative ${item.aspect} w-full overflow-hidden bg-gray-100 rounded-none group border border-gray-200/70 shadow-2xs hover:shadow-lg transition-all duration-300 break-inside-avoid mb-3.5`}
-            >
-              <img 
-                src={item.src} 
-                alt="Community space print" 
-                loading="lazy"
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-104"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
-                <span className="text-[10px] font-bold text-white bg-black/50 px-2.5 py-1 rounded-full backdrop-blur-xs flex items-center gap-1">
-                  <span>{item.caption}</span>
-                </span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 items-stretch">
+            {topProducts.map((topProd) => (
+              <div key={topProd.id || topProd._id || topProd.slug} className="h-full">
+                <ProductCard
+                  product={topProd}
+                  onAddToCart={onAddToCart}
+                  onBuyNow={onBuyNow}
+                  onAddToWishlist={onAddToWishlist}
+                  onViewDetails={onViewDetails}
+                  onQuickAdd={onQuickAdd}
+                  isWishlisted={isProdWishlisted(topProd)}
+                  showQuickAdd={true}
+                />
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* OFFERS & COUPONS Ticket-Box Modal / Bottom Sheet */}
       {showOffersModal && (
