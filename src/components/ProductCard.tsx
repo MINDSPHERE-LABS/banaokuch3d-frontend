@@ -40,24 +40,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       {/* Product Image Container - 1:1 Square Aspect Ratio */}
       <div className="relative aspect-square overflow-hidden bg-[#f8f9fa] border-0 p-1.5 w-full flex items-center justify-center">
-        {/* Top-Left Product Badges ("Best Seller", "New", "% OFF") */}
-        <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
-          {product.best_seller && (
+        {/* Top-Left Product Badge ("Best Seller") */}
+        {product.best_seller && (
+          <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
             <span className="bg-amber-400 text-gray-950 text-[8px] sm:text-[9px] font-black px-2 py-0.5 tracking-wider select-none uppercase shadow-2xs">
               Best Seller
             </span>
-          )}
-          {product.new_arrival && (
-            <span className="bg-[#5c8b7c] text-white text-[8px] sm:text-[9px] font-semibold px-2 py-0.5 tracking-wider select-none uppercase">
-              New
-            </span>
-          )}
-          {hasDiscount && (
-            <span className="bg-red-600 text-white text-[8px] sm:text-[9px] font-black px-2 py-0.5 tracking-wider select-none uppercase">
-              {discountPercent}% OFF
-            </span>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Float Wishlist Heart Button on Top-Right */}
         <button

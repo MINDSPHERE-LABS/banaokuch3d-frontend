@@ -173,11 +173,6 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                               mode="preview"
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
-                            {product.new_arrival && (
-                              <span className="absolute top-1 left-1 bg-emerald-600 text-white text-[8px] font-black uppercase px-1.5 py-0.2 rounded">
-                                New
-                              </span>
-                            )}
                           </div>
 
                           <div>
