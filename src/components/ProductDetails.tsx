@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { ProductMedia } from './ProductMedia';
+import { getPriceDisplay } from '../utils/price';
 import { ProductRatingsReviews } from './ProductRatingsReviews';
 import { CustomerReviews } from './CustomerReviews';
 import {
@@ -48,12 +49,9 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
 }) => {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const hasValidDiscountPrice =
-    product.discount_price !== null &&
-    product.discount_price !== undefined &&
-    product.discount_price > 0 &&
-    product.discount_price < (product.price ?? Infinity);
-  const basePrice = product.price_a5 ?? (hasValidDiscountPrice ? product.discount_price! : (product.price ?? 89));
+  const priceDisplay = getPriceDisplay(product);
+  const basePrice = priceDisplay.sellingPrice || 89;
+  const baseOriginalPrice = priceDisplay.originalPrice;
   
   const availableSizes: { name: string; price: number; originalPrice?: number | null }[] = React.useMemo(() => {
     const list: { name: string; price: number; originalPrice?: number | null }[] = [];
@@ -77,7 +75,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       if (list.length === 0 && product.size_variants && Array.isArray(product.size_variants) && product.size_variants.length > 0) {
         const primaryDim = product.dimensions ? product.dimensions.trim() : '';
         if (primaryDim && !product.size_variants.some(sv => sv.name.trim().toLowerCase() === primaryDim.toLowerCase())) {
-          list.push({ name: primaryDim, price: basePrice, originalPrice: product.price });
+          list.push({ name: primaryDim, price: basePrice, originalPrice: baseOriginalPrice });
         }
         list.push(
           ...product.size_variants.map(sv => ({
@@ -105,7 +103,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
     }
 
     return list;
-  }, [product, basePrice]);
+  }, [product, basePrice, baseOriginalPrice]);
 
   const [selectedSize, setSelectedSize] = useState<{ name: string; price: number; originalPrice?: number | null } | null>(
     availableSizes.length > 0 ? availableSizes[0] : null
@@ -162,7 +160,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const displayActualPrice =
     selectedSize?.originalPrice && selectedSize.originalPrice > unitPrice
       ? selectedSize.originalPrice
-      : product.price;
+      : baseOriginalPrice;
   const hasDiscount = Boolean(displayActualPrice && unitPrice < displayActualPrice);
   const offerSummary = getProductOfferSummary(unitPrice, product.offer_price, basePrice);
 

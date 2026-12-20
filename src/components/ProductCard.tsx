@@ -2,7 +2,7 @@ import React from 'react';
 import type { Product } from '../types';
 import { Heart } from 'lucide-react';
 import { ProductMedia } from './ProductMedia';
-import { getEffectivePrice } from '../utils/price';
+import { getPriceDisplay } from '../utils/price';
 
 interface ProductCardProps {
   product: Product;
@@ -25,10 +25,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isWishlisted,
   showQuickAdd = true
 }) => {
-  const effectivePrice = getEffectivePrice(product);
-  const hasDiscount = Boolean(product.price && product.price > effectivePrice);
-  const discountPercent = hasDiscount ? Math.round(((product.price - effectivePrice) / product.price) * 100) : 0;
-  const savings = hasDiscount ? Math.round(product.price - effectivePrice) : 0;
+  const {
+    sellingPrice: effectivePrice,
+    originalPrice: crossedPrice,
+    hasDiscount,
+    discountPercent,
+    savings
+  } = getPriceDisplay(product);
 
   return (
     <div 
@@ -136,7 +139,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <span>Rs. {effectivePrice.toFixed(2)}</span>
             {hasDiscount && (
               <span className="text-[11px] font-normal text-gray-400 line-through">
-                Rs. {product.price.toFixed(2)}
+                Rs. {crossedPrice.toFixed(2)}
               </span>
             )}
           </div>
