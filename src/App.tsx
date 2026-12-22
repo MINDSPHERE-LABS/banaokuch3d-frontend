@@ -779,6 +779,50 @@ function formatDateSafe(dateStr: any): string {
         return true;
       };
 
+      if (selLower === 'logo signs' || selLower === 'logo sign') {
+        const isLampOrCustom =
+          pCat.includes('lamp') ||
+          pCat.includes('light') ||
+          pTitle.includes('light box') ||
+          pTitle.includes('lightbox') ||
+          pTitle.includes('lamp') ||
+          pCat.includes('custom 3d prints');
+        return (
+          pCat === 'logo signs' ||
+          pCat === 'special edition' ||
+          pCat.includes('logo') ||
+          pCat.includes('desk') ||
+          (!isLampOrCustom && (pTitle.includes('logo') || pTitle.includes('sign') || pTitle.includes('desk') || pTitle.includes('collectible')))
+        );
+      }
+
+      if (selLower === 'lamp / light box' || selLower === 'lamp/light box') {
+        return (
+          pCat.includes('lamp') ||
+          pCat.includes('light box') ||
+          pCat.includes('lightbox') ||
+          pCat.includes('backlit') ||
+          pTitle.includes('lamp') ||
+          pTitle.includes('light box') ||
+          pTitle.includes('lightbox')
+        );
+      }
+
+      if (selLower === 'custom name / signs / logo') {
+        return (
+          pCat.includes('custom name') ||
+          pCat.includes('nameplate') ||
+          pCat.includes('signage') ||
+          pCat === 'customization' ||
+          pTitle.includes('custom name') ||
+          pTitle.includes('nameplate')
+        );
+      }
+
+      if (selLower === 'custom 3d prints') {
+        return pCat.includes('custom 3d') || Boolean(p.allow_photo_upload);
+      }
+
       if (selLower.includes('car')) {
         return checkGenreAndType(['supercar', 'car', 'racing', 'f1']);
       }
