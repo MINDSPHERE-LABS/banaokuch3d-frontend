@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import type { Product } from '../types';
 import { ProductCard } from './ProductCard';
 import { Footer } from './Footer';
+import { getImageUrl, isVideoUrl } from '../utils/image';
 import { 
   ArrowLeft, Layers, ArrowRight
 } from 'lucide-react';
@@ -17,76 +18,36 @@ export interface SinglePosterCategoryItem {
 
 export const SINGLE_POSTER_CATEGORIES: SinglePosterCategoryItem[] = [
   {
-    name: 'Gaming & Esports Logos',
-    category: 'Gaming & Esports Logos',
-    subtitle: 'Valorant, GTA, PlayStation, Xbox & Gamertags',
-    badge: '?? TOP SELLER',
-    image: '/categories/anime-v2.jpg?v=2',
-    accentColor: '#a855f7'
+    name: 'Logo Signs',
+    category: 'Logo Signs',
+    subtitle: '3D Desk Collectibles, Wall Emblems & Display Signs',
+    badge: 'BEST SELLER',
+    image: '/hero-slide1.webp',
+    accentColor: '#dc2626'
   },
   {
-    name: 'Supercar & Auto Logos',
-    category: 'Supercar & Auto Logos',
-    subtitle: 'Porsche, BMW M, Ferrari, Lamborghini & JDM',
-    badge: '??? SPEED',
-    image: '/categories/supercars-v2.jpg?v=2',
-    accentColor: '#f97316'
-  },
-  {
-    name: 'Anime & Pop Culture Logos',
-    category: 'Anime & Pop Culture Logos',
-    subtitle: 'One Piece, Naruto, Dragon Ball & JJK Emblems',
-    badge: '?? OTAKU',
-    image: '/categories/anime-v2.jpg?v=2',
-    accentColor: '#ec4899'
-  },
-  {
-    name: 'Superhero 3D Logos',
-    category: 'Superhero 3D Logos',
-    subtitle: 'Batman, Spider-Man, Iron Man & Avengers',
-    badge: '?? MARVEL & DC',
-    image: '/categories/superhero-avengers-v2.jpg?v=2',
-    accentColor: '#ef4444'
-  },
-  {
-    name: 'Tech & Brand Logos',
-    category: 'Tech & Brand Logos',
-    subtitle: 'YouTube, Spotify, Apple & Startup Signage',
-    badge: '?? STUDIO',
-    image: '/categories/movie-v2.jpg?v=2',
-    accentColor: '#06b6d4'
-  },
-  {
-    name: 'Sports & Gym Logos',
-    category: 'Sports & Gym Logos',
-    subtitle: 'Cricket, Football Clubs & Fitness Wall Art',
-    badge: '?? FITNESS',
-    image: '/categories/cricket-v2.jpg?v=2',
-    accentColor: '#10b981'
-  },
-  {
-    name: 'Devotional 3D Logos',
-    category: 'Devotional 3D Logos',
-    subtitle: 'Om, Mahadev Trishul & Sacred Wall Emblems',
-    badge: '??? SACRED',
-    image: '/categories/gods-v2.jpg?v=2',
+    name: 'Lamp / Light Box',
+    category: 'Lamp / Light Box',
+    subtitle: 'Backlit 3D Light Boxes & Ambient Desk Lamps',
+    badge: 'LED GLOW',
+    image: '/hero-slide2.webp',
     accentColor: '#f59e0b'
   },
   {
-    name: 'Desk Stand 3D Logos',
-    category: 'Desk Stand 3D Logos',
-    subtitle: 'Freestanding 3D Logos for Desks & Shelves',
-    badge: '??? DESK SETUP',
-    image: '/categories/motivational-v2.jpg?v=2',
-    accentColor: '#3b82f6'
+    name: 'Custom Name / Signs / Logo',
+    category: 'Custom Name / Signs / Logo',
+    subtitle: 'Custom Desk Nameplates, Studio Signs & Brand Logos',
+    badge: 'PERSONALIZED',
+    image: '/cat-superhero-poster.webp',
+    accentColor: '#0284c7'
   },
   {
-    name: 'LED Backlit 3D Logos',
-    category: 'LED Backlit 3D Logos',
-    subtitle: 'Glow-Backed 3D Wall Logos & Nameplates',
-    badge: '? LED GLOW',
-    image: '/categories/superbike-v2.jpg?v=2',
-    accentColor: '#f43f5e'
+    name: 'Custom 3D Prints',
+    category: 'Custom 3D Prints',
+    subtitle: 'Upload Your Reference Photo for Custom 3D Printing',
+    badge: 'CUSTOM UPLOAD',
+    image: '/polaroid-category-banner.webp',
+    accentColor: '#16a34a'
   }
 ];
 
@@ -144,17 +105,62 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
     setVisibleCount(18);
   };
 
-  // Match test for 3D logo category
+  // Match test for Banaokuch3D core categories
   const isMatch = (p: Product, targetKey: string): boolean => {
     if (!p || !p.category) return false;
     const pCat = p.category.toLowerCase().trim();
+    const pTitle = (p.title || '').toLowerCase().trim();
     const lowerKey = targetKey.toLowerCase().trim();
-    if (pCat === lowerKey) return true;
-    const normPCat = pCat.replace(/s\b/g, '');
-    const normTarget = lowerKey.replace(/s\b/g, '');
-    if (normPCat === normTarget) return true;
-    const tokens = lowerKey.split(/[\s&/]+/).filter(t => t.length > 2 && t !== 'logos' && t !== 'logo' && t !== '3d');
-    return tokens.some(t => pCat.includes(t));
+
+    if (lowerKey === 'logo signs' || lowerKey === 'logo sign') {
+      const isLampOrCustom =
+        pCat.includes('lamp') ||
+        pCat.includes('light') ||
+        pTitle.includes('light box') ||
+        pTitle.includes('lightbox') ||
+        pTitle.includes('lamp') ||
+        pCat.includes('custom 3d');
+      return (
+        pCat === 'logo signs' ||
+        pCat === 'special edition' ||
+        pCat.includes('logo') ||
+        pCat.includes('desk') ||
+        (!isLampOrCustom &&
+          (pTitle.includes('logo') ||
+            pTitle.includes('sign') ||
+            pTitle.includes('desk') ||
+            pTitle.includes('collectible')))
+      );
+    }
+
+    if (lowerKey === 'lamp / light box' || lowerKey === 'lamp/light box') {
+      return (
+        pCat.includes('lamp') ||
+        pCat.includes('light box') ||
+        pCat.includes('lightbox') ||
+        pCat.includes('backlit') ||
+        pTitle.includes('lamp') ||
+        pTitle.includes('light box') ||
+        pTitle.includes('lightbox')
+      );
+    }
+
+    if (lowerKey === 'custom name / signs / logo') {
+      return (
+        pCat.includes('custom name') ||
+        pCat.includes('nameplate') ||
+        pCat.includes('signage') ||
+        pCat === 'customization' ||
+        pTitle.includes('custom name') ||
+        pTitle.includes('nameplate')
+      );
+    }
+
+    if (lowerKey === 'custom 3d prints') {
+      return pCat.includes('custom 3d') || Boolean(p.allow_photo_upload);
+    }
+
+    return pCat === lowerKey;
   };
 
   // Filter 3D logo products
@@ -190,13 +196,13 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1">
           <div>
             <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-widest text-red-600">
-              3D Printed Logo Catalog
+              Banaokuch3D Catalog
             </span>
             <h1 className="text-2xl sm:text-4xl font-display font-black uppercase text-[#0e0d0d] tracking-tight mt-0.5">
               Explore by Category
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1 max-w-xl">
-              Precision physical 3D printed logos crafted in durable matte PLA+ and PETG for desks, gaming rooms, and brand walls.
+              Precision 3D printed logo signs, light boxes, custom name signage, and personalized 3D prints crafted in matte PLA+ &amp; PETG.
             </p>
           </div>
         </div>
@@ -205,24 +211,29 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
       {/* 3. Aesthetic Portrait Category Cards (border: 0px, 3:4 Aspect Ratio, Matching Grid) */}
       <div className="mb-12 sm:mb-14">
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
-          {SINGLE_POSTER_CATEGORIES.map((cat) => (
-            <div
-              key={cat.category}
-              onClick={() => onCategorySelect(cat.category)}
-              className="group relative rounded-2xl overflow-hidden cursor-pointer aspect-[3/4] shadow-sm hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between p-3.5 sm:p-5 border-0"
-              style={{ border: 0 }}
-              role="button"
-              tabIndex={0}
-              aria-label={`Explore ${cat.name}`}
-            >
-              {/* High-Resolution Artwork (border: 0px) */}
-              <img
-                src={cat.image}
-                alt={cat.name}
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-108 transition-transform duration-700 ease-out border-0"
+          {SINGLE_POSTER_CATEGORIES.map((cat) => {
+            const matchedProduct = products.find(
+              (p) => isMatch(p, cat.category) && p.thumbnail && !isVideoUrl(p.thumbnail)
+            );
+            const cardImage = matchedProduct ? getImageUrl(matchedProduct.thumbnail) : cat.image;
+            return (
+              <div
+                key={cat.category}
+                onClick={() => onCategorySelect(cat.category)}
+                className="group relative rounded-2xl overflow-hidden cursor-pointer aspect-[3/4] shadow-sm hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between p-3.5 sm:p-5 border-0"
                 style={{ border: 0 }}
-              />
+                role="button"
+                tabIndex={0}
+                aria-label={`Explore ${cat.name}`}
+              >
+                {/* High-Resolution Artwork (border: 0px) */}
+                <img
+                  src={cardImage}
+                  alt={cat.name}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-108 transition-transform duration-700 ease-out border-0"
+                  style={{ border: 0 }}
+                />
 
               {/* Cinematic Vignette Gradient Scrim (Zero Borders) */}
               <div 
@@ -255,26 +266,27 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      {/* 4. Live 3D Logos Catalog Explorer with Category Pills */}
+      {/* 4. Live Products Catalog Explorer with Category Pills */}
       <div id="catalog-explorer" className="mb-14 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-2">
           <div>
             <h2 className="text-lg sm:text-xl font-display font-black uppercase text-[#0e0d0d] tracking-tight">
-              All 3D Logos
+              All Products
             </h2>
             <p className="text-xs text-gray-500 font-medium">
-              Browse physical 3D printed logos or filter by category directly
+              Browse all 3D creations or filter by category directly
             </p>
           </div>
           <span 
             className="text-xs font-bold text-gray-600 bg-gray-100 px-3 py-1 rounded-full w-fit border-0" 
             style={{ border: 0 }}
           >
-            {filteredProducts.length} 3D Logos
+            {filteredProducts.length} Products
           </span>
         </div>
 
@@ -289,7 +301,7 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
             }`}
             style={{ border: 0 }}
           >
-            All 3D Logos
+            All Products
           </button>
 
           {SINGLE_POSTER_CATEGORIES.map((cat) => {
@@ -319,17 +331,17 @@ export const SinglePostersPage: React.FC<SinglePostersPageProps> = ({
           >
             <Layers className="w-9 h-9 text-gray-400" strokeWidth={1.5} />
             <p className="text-sm font-bold text-gray-800">
-              No 3D printed logos in this category yet
+              No products in this category yet
             </p>
             <p className="text-xs text-gray-500 max-w-sm">
-              New 3D printed logo designs are added frequently! Select another category or browse all logos above.
+              New 3D creations are added frequently! Select another category or browse all products above.
             </p>
             <button
               onClick={() => handleSubTabChange('all')}
               className="mt-2 text-xs font-bold text-red-600 hover:underline cursor-pointer border-0"
               style={{ border: 0 }}
             >
-              View All 3D Logos →
+              View All Products →
             </button>
           </div>
         ) : (

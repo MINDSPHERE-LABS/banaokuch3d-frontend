@@ -1,19 +1,13 @@
 import React from 'react';
 import { 
-  Sparkles, Layers, Box, Cpu, Home, Compass, 
-  Gamepad, Gift, Hammer, Key
+  Sparkles, Layers, Lightbulb, PenTool, Gift
 } from 'lucide-react';
 
 const categories = [
   { name: "All Products", icon: Sparkles },
-  { name: "Gaming & Esports Logos", icon: Gamepad },
-  { name: "Supercar & Auto Logos", icon: Compass },
-  { name: "Anime & Pop Culture Logos", icon: Layers },
-  { name: "Tech & Brand Logos", icon: Cpu },
-  { name: "Desk Stand 3D Logos", icon: Box },
-  { name: "LED Backlit 3D Logos", icon: Home },
-  { name: "3D Nameplates & Signage", icon: Hammer },
-  { name: "3D Keychains & Badges", icon: Key },
+  { name: "Logo Signs", icon: Layers },
+  { name: "Lamp / Light Box", icon: Lightbulb },
+  { name: "Custom Name / Signs / Logo", icon: PenTool },
   { name: "Custom 3D Prints", icon: Gift }
 ];
 
