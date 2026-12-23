@@ -207,7 +207,7 @@ export const AboutUsPage: React.FC<AboutUsPageProps> = ({
 
             <div className="flex items-center gap-3">
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/share/1GsYT8XcC6/?mibextid=wwXIfr"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"

@@ -59,9 +59,11 @@ export const Footer: React.FC<FooterProps> = ({
               </h4>
               <div className="flex items-center gap-3">
                 <a 
-                  href="#" 
+                  href="https://www.facebook.com/share/1GsYT8XcC6/?mibextid=wwXIfr" 
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="w-8.5 h-8.5 rounded-full bg-white text-black flex items-center justify-center hover:bg-[#e2b04c] transition-colors shadow-xs"
+                  className="w-8.5 h-8.5 rounded-full bg-white text-black flex items-center justify-center hover:bg-[#e2b04c] transition-colors shadow-xs cursor-pointer"
                 >
                   <Facebook size={16} fill="currentColor" />
                 </a>
