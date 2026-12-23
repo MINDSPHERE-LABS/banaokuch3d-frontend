@@ -140,8 +140,18 @@ function App() {
 
   const isInitialUrlChecked = useRef(false);
   
-  // Cart & Wishlist state
-  const [cart, setCart] = useState<Product[]>([]);
+  // Cart & Wishlist state (hydrate guest cart immediately from localStorage so refresh never flashes empty)
+  const [cart, setCart] = useState<Product[]>(() => {
+    if (localStorage.getItem('bk3d_token')) return [];
+    try {
+      const saved = localStorage.getItem('bk3d_guest_cart');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const [wishlist, setWishlist] = useState<Product[]>([]);
   const [buyNowItems, setBuyNowItems] = useState<Product[] | null>(() => {
     try {
@@ -455,9 +465,12 @@ function formatDateSafe(dateStr: any): string {
       if (token) {
         // Authenticated client
         try {
-          const serverCart = await fetchUserCart(token);
-          const clientCart = await toClientCartList(serverCart);
-          setCart(clientCart);
+          // If a guest cart is waiting to be merged by handleAuthSuccess, skip overwriting cart here
+          if (!localStorage.getItem('bk3d_guest_cart')) {
+            const serverCart = await fetchUserCart(token);
+            const clientCart = await toClientCartList(serverCart);
+            setCart(clientCart);
+          }
 
           const wlIds = await fetchUserWishlist(token);
           const clientWl = await toClientWishlist(wlIds);
@@ -529,7 +542,12 @@ function formatDateSafe(dateStr: any): string {
         console.error("Failed to sync cart changes to server:", err);
       }
     } else {
-      localStorage.setItem('bk3d_guest_cart', JSON.stringify(newCart));
+      const compactCart = newCart.map(({ gallery: _g, ...rest }) => rest);
+      try {
+        localStorage.setItem('bk3d_guest_cart', JSON.stringify(compactCart));
+      } catch {
+        safeSetStorage(localStorage, 'bk3d_guest_cart', compactCart);
+      }
     }
   };
 
@@ -979,11 +997,6 @@ function formatDateSafe(dateStr: any): string {
     }
     const count = Math.max(1, quantity);
     const itemsToAdd: Product[] = Array.from({ length: count }, () => ({ ...product }));
-    if (!isLoggedIn) {
-      setIntendedAction({ type: 'ADD_TO_CART', payload: itemsToAdd });
-      setAuthModalOpen(true);
-      return;
-    }
     const newCart = [...cart, ...itemsToAdd];
     syncCartChanges(newCart);
     setIsCartDrawerOpen(true);
@@ -1005,12 +1018,6 @@ function formatDateSafe(dateStr: any): string {
     });
 
     if (itemsToAdd.length === 0) return;
-
-    if (!isLoggedIn) {
-      setIntendedAction({ type: 'ADD_TO_CART', payload: itemsToAdd });
-      setAuthModalOpen(true);
-      return;
-    }
 
     const newCart = [...cart, ...itemsToAdd];
     syncCartChanges(newCart);
@@ -1067,7 +1074,7 @@ function formatDateSafe(dateStr: any): string {
       .catch((err) => console.error("Failed to refresh settings:", err));
 
     if (!isLoggedIn) {
-      setIntendedAction({ type: 'BUY_NOW', payload: product });
+      setIntendedAction({ type: 'BUY_NOW', payload: items });
       setAuthModalOpen(true);
     } else {
       setActiveTab('checkout');
@@ -1160,16 +1167,37 @@ function formatDateSafe(dateStr: any): string {
 
     let clientCart: Product[] = [];
     try {
-      // Merge guest cart with database cart
-      const guestItems = toServerCartList(guestCartList);
-      const mergedServerCart = await mergeGuestCart(authToken, guestItems);
-      clientCart = await toClientCartList(mergedServerCart);
+      if (guestCartList.length > 0) {
+        // Merge guest cart with database cart while preserving local customizations (selected_size, custom_photo, price)
+        const guestItems = toServerCartList(guestCartList);
+        const mergedServerCart = await mergeGuestCart(authToken, guestItems);
+        const serverClientCart = await toClientCartList(mergedServerCart);
+
+        // Re-apply guest item customizations by product id so selected size / custom photo aren't lost
+        const guestQueueByPid: Record<string, Product[]> = {};
+        guestCartList.forEach((gi) => {
+          const pid = String(gi.id || gi._id || '');
+          if (!pid) return;
+          if (!guestQueueByPid[pid]) guestQueueByPid[pid] = [];
+          guestQueueByPid[pid].push(gi);
+        });
+        clientCart = serverClientCart.map((sc) => {
+          const pid = String(sc.id || sc._id || '');
+          const matchedGuest = guestQueueByPid[pid]?.shift();
+          return matchedGuest ? { ...sc, ...matchedGuest } : sc;
+        });
+
+        localStorage.removeItem('bk3d_guest_cart');
+      } else {
+        const serverCart = await fetchUserCart(authToken);
+        clientCart = await toClientCartList(serverCart);
+      }
       setCart(clientCart);
-      
-      // Clear local guest cart cache
-      localStorage.removeItem('bk3d_guest_cart');
     } catch (err) {
       console.error("Cart merging failed:", err);
+      if (guestCartList.length > 0) {
+        setCart(guestCartList);
+      }
     }
 
     // Sync wishlist
@@ -1206,8 +1234,8 @@ function formatDateSafe(dateStr: any): string {
         await syncUserCart(authToken, serverItems);
         showToast(`🛒 Added ${addedItems.length} items to Cart!`);
       } else if (action.type === 'BUY_NOW') {
-        const product = action.payload;
-        setBuyNowItems([product]);
+        const items: Product[] = Array.isArray(action.payload) ? action.payload : [action.payload];
+        setBuyNowItems(items);
         setSelectedProduct(null);
         fetchStoreSettings()
           .then((data) => setStoreSettings(data))
@@ -1628,10 +1656,11 @@ function formatDateSafe(dateStr: any): string {
         onClose={() => setSidebarOpen(false)}
         onSelectCategory={handleCategorySelect}
         onNavigateTab={(tab) => {
-          setActiveTab(tab);
           if (tab === 'profile' && !isLoggedIn) {
-            setAuthModalOpen(true);
+            handleProfileClick();
+            return;
           }
+          setActiveTab(tab);
         }}
         isLoggedIn={isLoggedIn}
         userProfile={userProfile}
@@ -2898,8 +2927,8 @@ function formatDateSafe(dateStr: any): string {
         onRemoveGroup={handleRemoveGroup}
         onProceedToCheckout={() => {
           setIsCartDrawerOpen(false);
-          setActiveTab('checkout');
           setSelectedProduct(null);
+          handleCheckout();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onViewProduct={(cartItem) => {
