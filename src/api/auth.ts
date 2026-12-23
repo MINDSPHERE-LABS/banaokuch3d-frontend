@@ -119,6 +119,46 @@ export async function verifyOTP(phone: string, otp: string): Promise<AuthRespons
   return res.json();
 }
 
+export interface WhatsAppLoginStartResponse {
+  success: boolean;
+  session_id: string;
+  code: string;
+  wa_url: string;
+  business_number: string;
+  expires_in: number;
+}
+
+export interface WhatsAppLoginStatusResponse {
+  status: 'pending' | 'verified' | 'expired' | 'consumed' | 'invalid';
+  token?: string;
+  user?: UserProfile;
+}
+
+export async function startWhatsAppLogin(): Promise<WhatsAppLoginStartResponse> {
+  const apiBase = await API_BASE();
+  const res = await fetch(`${apiBase}/auth/whatsapp-login/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to start WhatsApp verification');
+  }
+  return res.json();
+}
+
+export async function pollWhatsAppLoginStatus(sessionId: string): Promise<WhatsAppLoginStatusResponse> {
+  const apiBase = await API_BASE();
+  const res = await fetch(
+    `${apiBase}/auth/whatsapp-login/status?session_id=${encodeURIComponent(sessionId)}`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to check WhatsApp login status');
+  }
+  return res.json();
+}
+
 export async function getMe(token: string): Promise<UserProfile> {
   const apiBase = await API_BASE();
   const res = await fetch(`${apiBase}/auth/me`, {

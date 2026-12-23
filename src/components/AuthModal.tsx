@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { X, Phone, Key, AlertCircle, RotateCw } from 'lucide-react';
-import { sendOTP, verifyOTP } from '../api/auth';
-import type { UserProfile } from '../api/auth';
+import React, { useState, useEffect, useCallback } from 'react';
+import { X, Phone, Key, AlertCircle, RotateCw, Copy, Check, ExternalLink } from 'lucide-react';
+import { sendOTP, verifyOTP, startWhatsAppLogin, pollWhatsAppLoginStatus } from '../api/auth';
+import type { UserProfile, WhatsAppLoginStartResponse } from '../api/auth';
 
 const WhatsAppLogo: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
@@ -20,9 +20,15 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
-  const [step, setStep] = useState<'input' | 'otp'>('input');
-  
-  // Input fields
+  const [step, setStep] = useState<'wa_tap' | 'wa_waiting' | 'input' | 'otp'>('wa_tap');
+
+  // 1-Tap WhatsApp Login state
+  const [waSession, setWaSession] = useState<WhatsAppLoginStartResponse | null>(null);
+  const [waSecondsLeft, setWaSecondsLeft] = useState<number>(300);
+  const [waExpired, setWaExpired] = useState<boolean>(false);
+  const [copiedCode, setCopiedCode] = useState<boolean>(false);
+
+  // Legacy OTP fields
   const [phone, setPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,6 +41,63 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [timerSeconds, setTimerSeconds] = useState<number>(120);
   const [isTimerExpired, setIsTimerExpired] = useState<boolean>(false);
   const [timerKey, setTimerKey] = useState<number>(0);
+
+  const handleClose = useCallback(() => {
+    onClose();
+    setStep('wa_tap');
+    setWaSession(null);
+    setWaSecondsLeft(300);
+    setWaExpired(false);
+    setCopiedCode(false);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setWaNotice(null);
+    setDevOtp(null);
+    setOtpCode('');
+  }, [onClose]);
+
+  // 1-Tap WhatsApp countdown & polling effect
+  useEffect(() => {
+    if (!isOpen || step !== 'wa_waiting' || !waSession || waExpired) return;
+
+    const countdown = setInterval(() => {
+      setWaSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setWaExpired(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    let inFlight = false;
+    let finished = false;
+    const poller = setInterval(async () => {
+      if (inFlight || finished) return;
+      inFlight = true;
+      try {
+        const res = await pollWhatsAppLoginStatus(waSession.session_id);
+        if (res.status === 'verified' && res.token && res.user) {
+          finished = true;
+          onSuccess(res.token, res.user);
+          handleClose();
+        } else if (res.status === 'expired' || res.status === 'invalid' || res.status === 'consumed') {
+          finished = true;
+          setWaExpired(true);
+          setErrorMsg('Session expired. Please start a fresh WhatsApp login.');
+        }
+      } catch {
+        // Ignore transient network hiccups while polling
+      } finally {
+        inFlight = false;
+      }
+    }, 1500);
+
+    return () => {
+      clearInterval(countdown);
+      clearInterval(poller);
+    };
+  }, [isOpen, step, waSession, waExpired, onSuccess, handleClose]);
 
   // 2-Minute OTP Countdown Timer Effect
   useEffect(() => {
@@ -69,14 +132,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
-  const handleClose = () => {
-    onClose();
-    setStep('input');
+  const handleStartWhatsAppTap = async () => {
+    if (loading) return;
+    setLoading(true);
     setErrorMsg(null);
-    setSuccessMsg(null);
-    setWaNotice(null);
-    setDevOtp(null);
-    setOtpCode('');
+    setCopiedCode(false);
+    try {
+      const res = await startWhatsAppLogin();
+      setWaSession(res);
+      setWaSecondsLeft(res.expires_in || 300);
+      setWaExpired(false);
+      setStep('wa_waiting');
+      window.open(res.wa_url, '_blank', 'noopener,noreferrer');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not start WhatsApp verification. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!waSession) return;
+    try {
+      await navigator.clipboard.writeText(`Verify BanaoKuch3D Login Code: ${waSession.code}`);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
   };
 
   const handleResendOTP = async () => {
@@ -164,7 +247,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           <div className="flex items-center gap-2 text-left">
             <WhatsAppLogo className="w-5 h-5 shrink-0" />
             <h3 className="text-sm font-black uppercase tracking-wider text-gray-900">
-              {step === 'input' ? 'Login with WhatsApp' : 'Verify OTP'}
+              {step === 'otp' ? 'Verify OTP' : 'Login with WhatsApp'}
             </h3>
           </div>
           <button 
@@ -175,8 +258,133 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </button>
         </div>
 
-        {/* Step 1: Minimal Phone Input */}
-        {step === 'input' ? (
+        {/* 1-Tap WhatsApp Login: Start */}
+        {step === 'wa_tap' ? (
+          <div className="flex flex-col gap-3.5 text-left">
+            <p className="text-xs text-gray-600 font-medium leading-relaxed">
+              Sign in instantly in 1 tap using your WhatsApp account — no password or waiting for SMS/OTP.
+            </p>
+
+            {errorMsg && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl text-[11px] font-semibold flex items-start gap-2 animate-in fade-in">
+                <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-500" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleStartWhatsAppTap}
+              disabled={loading}
+              className="w-full py-3 bg-[#041E42] hover:bg-[#082a56] disabled:bg-gray-300 disabled:text-gray-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+            >
+              <WhatsAppLogo className="w-4 h-4 shrink-0" />
+              <span>{loading ? 'Preparing WhatsApp Link...' : 'Continue with WhatsApp'}</span>
+            </button>
+
+            <div className="flex items-center justify-between pt-1 border-t border-gray-100">
+              <span className="text-[10px] text-gray-400 font-medium">Instant auto-verification</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('input');
+                  setErrorMsg(null);
+                }}
+                className="text-[11px] font-bold text-[#041E42] hover:underline cursor-pointer"
+              >
+                Use 6-digit OTP instead
+              </button>
+            </div>
+          </div>
+        ) : step === 'wa_waiting' && waSession ? (
+          <div className="flex flex-col gap-3 text-left">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${waExpired ? 'bg-red-500' : 'bg-emerald-500 animate-pulse'}`} />
+                <span className="text-xs font-bold text-emerald-950">
+                  {waExpired ? 'Verification expired' : 'Tap Send in WhatsApp'}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-emerald-800">
+                {formatTimer(waSecondsLeft)}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-gray-600 leading-relaxed">
+              Send the pre-filled message to our official WhatsApp (+{waSession.business_number}). This page logs you in automatically within 2 seconds.
+            </p>
+
+            {errorMsg && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl text-[11px] font-semibold flex items-start gap-2">
+                <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-500" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] uppercase font-bold text-gray-400">Verification Code</div>
+                <div className="font-mono text-sm font-black tracking-wider text-gray-900">{waSession.code}</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-[11px] font-bold text-gray-700 inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedCode ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+
+            {!waExpired ? (
+              <a
+                href={waSession.wa_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 bg-[#25D366] hover:bg-[#1fb958] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+              >
+                <WhatsAppLogo className="w-4 h-4 shrink-0" />
+                <span>Open WhatsApp</span>
+                <ExternalLink size={13} />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartWhatsAppTap}
+                disabled={loading}
+                className="w-full py-3 bg-[#041E42] hover:bg-[#082a56] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCw size={13} className={loading ? 'animate-spin' : ''} />
+                <span>Try Again</span>
+              </button>
+            )}
+
+            <div className="flex items-center justify-between pt-1 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('wa_tap');
+                  setWaSession(null);
+                  setErrorMsg(null);
+                }}
+                className="text-[11px] font-bold text-gray-500 hover:text-gray-900 cursor-pointer"
+              >
+                ← Back
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('input');
+                  setWaSession(null);
+                  setErrorMsg(null);
+                }}
+                className="text-[11px] font-bold text-[#041E42] hover:underline cursor-pointer"
+              >
+                Use 6-digit OTP instead
+              </button>
+            </div>
+          </div>
+        ) : step === 'input' ? (
           <div className="flex flex-col gap-3.5">
             <p className="text-xs text-gray-500 font-medium text-left">
               Enter your 10-digit WhatsApp number to receive a 6-digit login code.
@@ -225,6 +433,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               >
                 <WhatsAppLogo className="w-4 h-4 shrink-0" />
                 <span>{loading ? 'Sending OTP...' : 'Send WhatsApp OTP'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('wa_tap');
+                  setErrorMsg(null);
+                }}
+                className="text-[11px] font-bold text-gray-500 hover:text-[#041E42] text-center cursor-pointer pt-1"
+              >
+                ← Back to 1-Tap WhatsApp Login
               </button>
             </form>
           </div>
