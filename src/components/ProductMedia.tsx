@@ -8,6 +8,7 @@ interface ProductMediaProps {
   mode?: 'preview' | 'player' | 'thumb';
   loading?: 'eager' | 'lazy';
   decoding?: 'async' | 'sync' | 'auto';
+  fetchPriority?: 'high' | 'low' | 'auto';
   onError?: React.ReactEventHandler<HTMLImageElement>;
 }
 
@@ -18,6 +19,7 @@ export const ProductMedia: React.FC<ProductMediaProps> = ({
   mode = 'preview',
   loading = 'lazy',
   decoding = 'async',
+  fetchPriority = 'auto',
   onError
 }) => {
   const resolved = getImageUrl(src);
@@ -62,6 +64,7 @@ export const ProductMedia: React.FC<ProductMediaProps> = ({
       alt={alt}
       loading={loading}
       decoding={decoding}
+      fetchPriority={fetchPriority}
       onError={onError}
       className={className}
     />

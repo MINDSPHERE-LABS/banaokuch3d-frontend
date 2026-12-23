@@ -21,6 +21,7 @@ export interface FetchProductsParams {
   search?: string;
   limit?: number;
   skip?: number;
+  summary?: boolean;
 }
 
 export const fetchProducts = async (params: FetchProductsParams = {}, retries = 2): Promise<Product[]> => {
@@ -29,7 +30,7 @@ export const fetchProducts = async (params: FetchProductsParams = {}, retries = 
     return response.data;
   } catch (error) {
     if (retries > 0) {
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, 400));
       return fetchProducts(params, retries - 1);
     }
     console.error("FastAPI backend connection failed.", error);

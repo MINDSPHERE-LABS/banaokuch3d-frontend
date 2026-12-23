@@ -948,17 +948,19 @@ function formatDateSafe(dateStr: any): string {
     loadingMoreRef.current = loadingMore;
   }, [skip, hasMore, loadingMore]);
 
-  // Fetch paginated products safely
+  // Fetch paginated products safely (2-stage fast initial home paint + background full catalog)
   const fetchPage = async (currentSkip: number, isReset: boolean = false) => {
     if (loadingMoreRef.current && !isReset) return;
     setLoadingMore(true);
     try {
       const isHomeCatalog = !searchQuery && !selectedCategory;
+      const initialHomeLimit = 12;
       const data = await fetchProducts({
         search: searchQuery || undefined,
         category: selectedCategory || undefined,
         skip: isHomeCatalog ? 0 : currentSkip,
-        limit: isHomeCatalog ? 250 : ITEMS_PER_PAGE
+        limit: isHomeCatalog ? initialHomeLimit : ITEMS_PER_PAGE,
+        summary: true
       });
 
       const safeData = Array.isArray(data) ? data : [];
@@ -971,6 +973,36 @@ function formatDateSafe(dateStr: any): string {
         }
         setHasMore(!isHomeCatalog && safeData.length === ITEMS_PER_PAGE);
         setSkip(isHomeCatalog ? safeData.length : currentSkip + safeData.length);
+
+        // Background-hydrate the rest of the catalog after first paint completes
+        if (isHomeCatalog && safeData.length === initialHomeLimit) {
+          setTimeout(async () => {
+            try {
+              const restData = await fetchProducts({
+                skip: initialHomeLimit,
+                limit: 250,
+                summary: true
+              });
+              if (Array.isArray(restData) && restData.length > 0) {
+                const mergeUnique = (prev: Product[]) => {
+                  const base = prev.length > 0 ? prev : safeData;
+                  const seen = new Set(base.map((p) => p?.id || p?._id));
+                  const extras = restData.filter((p) => p && !seen.has(p.id || p._id));
+                  return [...base, ...extras];
+                };
+                setProductsList((prev) => {
+                  const merged = mergeUnique(prev);
+                  setCatalogProducts(merged);
+                  safeSetStorage(localStorage, 'bk3d_cached_products_v4', merged);
+                  return merged;
+                });
+                setSkip(safeData.length + restData.length);
+              }
+            } catch {
+              // Background hydration is best-effort; first batch is already rendered
+            }
+          }, 80);
+        }
       } else {
         setProductsList((prev) => {
           const existingIds = new Set(prev.map(p => p?.id || p?._id));
@@ -1375,7 +1407,7 @@ function formatDateSafe(dateStr: any): string {
     } catch (e) {}
   };
 
-  // Open details view in-line instead of a overlapping popup
+  // Open details view in-line immediately, and hydrate full gallery/description if summary item
   const openProductDetails = (product: Product) => {
     if (activeTab !== 'details') {
       setPreviousTab(activeTab as any);
@@ -1386,6 +1418,22 @@ function formatDateSafe(dateStr: any): string {
       try {
         window.history.pushState({}, '', `/product/${product.slug}`);
       } catch (e) {}
+    }
+
+    const needsFullDetails = !product.gallery || product.gallery.length === 0 || !product.description;
+    const lookupSlug = product.slug || product.id || product._id;
+    if (needsFullDetails && lookupSlug) {
+      fetchProductBySlug(lookupSlug)
+        .then((full) => {
+          if (full && (full.id || full._id)) {
+            setSelectedProduct((curr) => {
+              const currId = curr?.id || curr?._id;
+              const fullId = full.id || full._id;
+              return curr && currId === fullId ? { ...full, ...curr, gallery: full.gallery, description: full.description } : curr;
+            });
+          }
+        })
+        .catch(() => {});
     }
   };
 
@@ -1605,6 +1653,8 @@ function formatDateSafe(dateStr: any): string {
                         src={slide.image} 
                         alt={slide.line1} 
                         loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         className="w-full h-full object-cover object-center" 
                       />
                       
@@ -1760,6 +1810,21 @@ function formatDateSafe(dateStr: any): string {
                   const newArrivals = nonPolaroid.filter(p => p.new_arrival);
                   const listToRender = newArrivals.length > 0 ? newArrivals : nonPolaroid;
 
+                  if (listToRender.length === 0 && loadingMore) {
+                    return (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6">
+                        {Array.from({ length: 10 }).map((_, i) => (
+                          <div key={i} className="flex flex-col gap-2 animate-pulse">
+                            <div className="aspect-square w-full bg-gray-100" />
+                            <div className="h-8 w-full bg-gray-200/80" />
+                            <div className="h-3 w-3/4 bg-gray-100" />
+                            <div className="h-3 w-1/2 bg-gray-100" />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }
+
                   if (listToRender.length === 0) {
                     return (
                       <div className="w-full py-10 px-4 text-center bg-gray-50/80 rounded-2xl border border-dashed border-gray-200 flex flex-col items-center justify-center gap-1.5 my-2">
@@ -1780,7 +1845,7 @@ function formatDateSafe(dateStr: any): string {
 
                   return (
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 items-stretch">
-                      {gridProducts.map((product) => (
+                      {gridProducts.map((product, idx) => (
                         <div key={product.id || product._id || product.slug} className="h-full">
                           <ProductCard
                             product={product}
@@ -1791,6 +1856,7 @@ function formatDateSafe(dateStr: any): string {
                             onQuickAdd={setQuickAddProduct}
                             isWishlisted={wishlist.some((p) => (p.id || p._id) === (product.id || product._id))}
                             showQuickAdd={true}
+                            priority={idx < 5}
                           />
                         </div>
                       ))}

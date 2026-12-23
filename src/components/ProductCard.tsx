@@ -13,6 +13,7 @@ interface ProductCardProps {
   onQuickAdd?: (product: Product) => void;
   isWishlisted: boolean;
   showQuickAdd?: boolean;
+  priority?: boolean;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ 
@@ -23,7 +24,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onViewDetails,
   onQuickAdd,
   isWishlisted,
-  showQuickAdd = true
+  showQuickAdd = true,
+  priority = false
 }) => {
   const {
     sellingPrice: effectivePrice,
@@ -69,8 +71,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           src={product.thumbnail}
           alt={product.title}
           mode="preview"
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
           decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
           onError={(e) => {
             const target = e.currentTarget;
             target.onerror = null;
