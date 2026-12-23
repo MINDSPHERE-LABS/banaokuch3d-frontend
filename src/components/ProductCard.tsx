@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Product } from '../types';
-import { Heart } from 'lucide-react';
+import { Heart, ShoppingCart } from 'lucide-react';
 import { ProductMedia } from './ProductMedia';
 import { getPriceDisplay } from '../utils/price';
 
@@ -80,26 +80,46 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         />
       </div>
 
-      {/* BUY NOW Button */}
+      {/* Action Row: BUY NOW (2/3) + Cart Icon Button (1/3) */}
       {showQuickAdd && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (onBuyNow) {
-              onBuyNow(product);
-            } else if (onViewDetails) {
-              onViewDetails(product);
-            } else if (onAddToCart) {
-              onAddToCart(product);
-            } else if (onQuickAdd) {
-              onQuickAdd(product);
-            }
-          }}
-          className="w-full py-2 bg-black text-white text-[10px] sm:text-xs font-black uppercase tracking-wider hover:bg-gray-800 transition-colors my-1.5 cursor-pointer rounded-none"
-        >
-          BUY NOW
-        </button>
+        <div className="grid grid-cols-3 gap-1 my-1.5 w-full">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onBuyNow) {
+                onBuyNow(product);
+              } else if (onViewDetails) {
+                onViewDetails(product);
+              } else if (onAddToCart) {
+                onAddToCart(product);
+              } else if (onQuickAdd) {
+                onQuickAdd(product);
+              }
+            }}
+            className="col-span-2 py-2 bg-black text-white text-[10px] sm:text-xs font-black uppercase tracking-wider hover:bg-gray-800 transition-colors cursor-pointer rounded-none flex items-center justify-center"
+          >
+            BUY NOW
+          </button>
+          <button
+            type="button"
+            aria-label={`Add ${product.title} to cart`}
+            title="Add to Cart"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onAddToCart) {
+                onAddToCart(product);
+              } else if (onQuickAdd) {
+                onQuickAdd(product);
+              } else if (onViewDetails) {
+                onViewDetails(product);
+              }
+            }}
+            className="col-span-1 py-2 bg-white text-black border border-black hover:bg-gray-100 active:scale-[0.98] transition-colors cursor-pointer rounded-none flex items-center justify-center"
+          >
+            <ShoppingCart size={15} strokeWidth={2.2} />
+          </button>
+        </div>
       )}
 
       {/* Info Details Section matching reference screenshot */}
