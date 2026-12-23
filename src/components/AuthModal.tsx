@@ -56,6 +56,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     setOtpCode('');
   }, [onClose]);
 
+  // Pre-fetch 1-Tap session when modal opens so clicking Continue launches WhatsApp synchronously
+  useEffect(() => {
+    if (!isOpen || step !== 'wa_tap' || waSession) return;
+    let active = true;
+    startWhatsAppLogin()
+      .then((res) => {
+        if (active) {
+          setWaSession(res);
+          setWaSecondsLeft(res.expires_in || 300);
+          setWaExpired(false);
+        }
+      })
+      .catch(() => {
+        // Fallback: clicking Continue with WhatsApp will fetch on demand
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, step, waSession]);
+
   // 1-Tap WhatsApp countdown & polling effect
   useEffect(() => {
     if (!isOpen || step !== 'wa_waiting' || !waSession || waExpired) return;
@@ -72,7 +92,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
     let inFlight = false;
     let finished = false;
-    const poller = setInterval(async () => {
+    const checkStatusOnce = async () => {
       if (inFlight || finished) return;
       inFlight = true;
       try {
@@ -91,11 +111,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       } finally {
         inFlight = false;
       }
-    }, 1500);
+    };
+
+    const poller = setInterval(checkStatusOnce, 1500);
+    const handleResumeCheck = () => {
+      if (document.visibilityState === 'visible') {
+        checkStatusOnce();
+      }
+    };
+    window.addEventListener('focus', checkStatusOnce);
+    document.addEventListener('visibilitychange', handleResumeCheck);
 
     return () => {
       clearInterval(countdown);
       clearInterval(poller);
+      window.removeEventListener('focus', checkStatusOnce);
+      document.removeEventListener('visibilitychange', handleResumeCheck);
     };
   }, [isOpen, step, waSession, waExpired, onSuccess, handleClose]);
 
@@ -132,18 +163,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
+  const getWhatsAppAppUrl = (session: WhatsAppLoginStartResponse) => {
+    const prefill = `Verify BanaoKuch3D Login Code: ${session.code}`;
+    return `whatsapp://send?phone=${encodeURIComponent(session.business_number)}&text=${encodeURIComponent(prefill)}`;
+  };
+
+  const launchWhatsAppWithoutBlankTab = (session: WhatsAppLoginStartResponse) => {
+    window.location.href = getWhatsAppAppUrl(session);
+  };
+
   const handleStartWhatsAppTap = async () => {
     if (loading) return;
-    setLoading(true);
     setErrorMsg(null);
     setCopiedCode(false);
+
+    if (waSession && !waExpired) {
+      setWaSecondsLeft(waSession.expires_in || 300);
+      setStep('wa_waiting');
+      launchWhatsAppWithoutBlankTab(waSession);
+      return;
+    }
+
+    setLoading(true);
     try {
       const res = await startWhatsAppLogin();
       setWaSession(res);
       setWaSecondsLeft(res.expires_in || 300);
       setWaExpired(false);
       setStep('wa_waiting');
-      window.open(res.wa_url, '_blank', 'noopener,noreferrer');
+      launchWhatsAppWithoutBlankTab(res);
     } catch (err: any) {
       setErrorMsg(err.message || 'Could not start WhatsApp verification. Please try again.');
     } finally {
@@ -337,20 +385,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             </div>
 
             {!waExpired ? (
-              <a
-                href={waSession.wa_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 bg-[#25D366] hover:bg-[#1fb958] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
-              >
-                <WhatsAppLogo className="w-4 h-4 shrink-0" />
-                <span>Open WhatsApp</span>
-                <ExternalLink size={13} />
-              </a>
+              <div className="flex flex-col gap-2">
+                <a
+                  href={getWhatsAppAppUrl(waSession)}
+                  className="w-full py-3 bg-[#25D366] hover:bg-[#1fb958] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <WhatsAppLogo className="w-4 h-4 shrink-0" />
+                  <span>Open WhatsApp</span>
+                </a>
+                <a
+                  href={waSession.wa_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-gray-500 hover:text-gray-800 inline-flex items-center justify-center gap-1"
+                >
+                  <span>Or use WhatsApp Web in browser</span>
+                  <ExternalLink size={11} />
+                </a>
+              </div>
             ) : (
               <button
                 type="button"
-                onClick={handleStartWhatsAppTap}
+                onClick={async () => {
+                  setWaSession(null);
+                  setWaExpired(false);
+                  setLoading(true);
+                  try {
+                    const fresh = await startWhatsAppLogin();
+                    setWaSession(fresh);
+                    setWaSecondsLeft(fresh.expires_in || 300);
+                    launchWhatsAppWithoutBlankTab(fresh);
+                  } catch (err: any) {
+                    setErrorMsg(err.message || 'Could not restart WhatsApp verification.');
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
                 disabled={loading}
                 className="w-full py-3 bg-[#041E42] hover:bg-[#082a56] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
