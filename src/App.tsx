@@ -200,7 +200,8 @@ function App() {
   const [catalogProducts, setCatalogProducts] = useState<Product[]>(() => productsList);
   const [skip, setSkip] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(() => productsList.length === 0);
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Categories & Slidebar Drawer state
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -209,18 +210,30 @@ function App() {
 
   // Category selection handler: opens dedicated category page view
   const handleCategorySelect = (category: string | null) => {
-    if (!category || category === "All Products") {
-      setSelectedCategory(null);
-    } else {
-      setSelectedCategory(category);
-    }
+    const nextCategory = !category || category === "All Products" ? null : category;
+    const isSameCategory = nextCategory === selectedCategory;
+
+    setSelectedCategory(nextCategory);
     setSelectedProduct(null);
-    setProductsList([]);
     setSkip(0);
     setHasMore(true);
     setActiveTab('category_page');
     setSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (nextCategory === null) {
+      if (catalogProducts.length > 0) {
+        setProductsList(catalogProducts);
+      } else if (isSameCategory && productsList.length === 0) {
+        fetchPage(0, true);
+      }
+    } else if (isSameCategory) {
+      if (productsList.length === 0) {
+        fetchPage(0, true);
+      }
+    } else {
+      setProductsList([]);
+    }
   };
 
   // User Profile & Authentication States
@@ -649,7 +662,9 @@ function formatDateSafe(dateStr: any): string {
 
   // Reset infinite scroll list when search query or category changes
   useEffect(() => {
-    if (searchQuery || selectedCategory) {
+    if (!searchQuery && !selectedCategory && catalogProducts.length > 0) {
+      setProductsList(catalogProducts);
+    } else if (searchQuery || selectedCategory) {
       setProductsList([]);
     }
     setSkip(0);
@@ -948,10 +963,15 @@ function formatDateSafe(dateStr: any): string {
     loadingMoreRef.current = loadingMore;
   }, [skip, hasMore, loadingMore]);
 
-  // Fetch paginated products safely (2-stage fast initial home paint + background full catalog)
-  const fetchPage = async (currentSkip: number, isReset: boolean = false) => {
-    if (loadingMoreRef.current && !isReset) return;
+  // Fetch paginated products safely (2-stage fast initial home paint + background full catalog + wake retry)
+  const fetchPage = async (currentSkip: number, isReset: boolean = false, retryAttempt: number = 0) => {
+    if (loadingMoreRef.current && !isReset && retryAttempt === 0) return;
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
     setLoadingMore(true);
+    let schedulingRetry = false;
     try {
       const isHomeCatalog = !searchQuery && !selectedCategory;
       const initialHomeLimit = 12;
@@ -1014,8 +1034,17 @@ function formatDateSafe(dateStr: any): string {
       }
     } catch (err) {
       console.error("Error loading paginated products:", err);
+      // If initial load failed while backend is waking/restarting, retry cleanly without flashing empty state
+      if (isReset && retryAttempt < 6) {
+        schedulingRetry = true;
+        retryTimeoutRef.current = setTimeout(() => {
+          fetchPage(currentSkip, true, retryAttempt + 1);
+        }, 2500);
+      }
     } finally {
-      setLoadingMore(false);
+      if (!schedulingRetry) {
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -1925,8 +1954,12 @@ function formatDateSafe(dateStr: any): string {
               onClick={() => {
                 setActiveTab('home');
                 setSelectedCategory(null);
-                setProductsList([]);
-                setSkip(0);
+                if (catalogProducts.length > 0) {
+                  setProductsList(catalogProducts);
+                  setSkip(catalogProducts.length);
+                } else {
+                  fetchPage(0, true);
+                }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="inline-flex items-center gap-2 text-xs font-bold text-gray-600 hover:text-gray-950 mb-2.5 sm:mb-3 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-full transition-all cursor-pointer"
@@ -1942,7 +1975,7 @@ function formatDateSafe(dateStr: any): string {
               </div>
             ) : categoryProducts.length === 0 && !loadingMore ? (
               <div className="text-center py-10 bg-white rounded-2xl border border-gray-100">
-                <p className="text-xs text-gray-500 font-semibold">No products found in category "{selectedCategory || 'Selected Category'}".</p>
+                <p className="text-xs text-gray-500 font-semibold">No products found in "{selectedCategory || 'All Products'}".</p>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 md:gap-6">
@@ -1962,7 +1995,7 @@ function formatDateSafe(dateStr: any): string {
             )}
 
             {/* Load More Button for Category View */}
-            {hasMore && (
+            {hasMore && categoryProducts.length > 0 && (
               <div className="flex flex-col items-center justify-center mt-10 mb-4 gap-2.5">
                 <button
                   type="button"
