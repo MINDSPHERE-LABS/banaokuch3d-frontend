@@ -13,8 +13,7 @@ import { CustomerReviews } from './CustomerReviews';
 import {
   CHECKOUT_COUPON_OFFERS,
   getProductOfferSummary,
-  getSavedCouponCode,
-  saveCouponCode
+  useAppliedCouponCode
 } from '../utils/coupons';
 
 interface ProductDetailsProps {
@@ -113,10 +112,9 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
   const [showOffersModal, setShowOffersModal] = useState(false);
   const [expandedOfferCode, setExpandedOfferCode] = useState<string | null>(null);
-  const [appliedCouponCode, setAppliedCouponCode] = useState<string>(() => getSavedCouponCode());
+  const [appliedCouponCode, setAppliedCouponCode] = useAppliedCouponCode();
 
   const handleApplyTicketCoupon = (code: string) => {
-    saveCouponCode(code);
     setAppliedCouponCode(code);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(code).catch(() => {});
@@ -200,6 +198,15 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
 
     return paidCount * unitPrice;
   }, [quantity, unitPrice, product, totalPrice]);
+
+  const isOfferApplied = Boolean(
+    appliedCouponCode &&
+    CHECKOUT_COUPON_OFFERS.some((o) => o.code === appliedCouponCode.trim().toUpperCase())
+  );
+  const buttonDisplayPrice =
+    isOfferApplied && offerSummary.savingsAmount > 0 && totalPrice > 0
+      ? Math.max(0, offerAdjustedPrice - Math.round((offerAdjustedPrice / totalPrice) * offerSummary.savingsAmount * quantity))
+      : offerAdjustedPrice;
 
   // Gallery array (images + uploaded product videos)
   const baseGallery = product.gallery && product.gallery.length > 0 ? product.gallery : (product.thumbnail ? [product.thumbnail] : []);
@@ -685,13 +692,13 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <span>Add To Cart</span>
                 </div>
                 <div className="flex flex-col items-end leading-tight">
-                  {offerAdjustedPrice < totalPrice && (
+                  {buttonDisplayPrice < totalPrice && (
                     <span className="text-[9px] font-semibold text-slate-400 line-through">
                       ₹{totalPrice.toLocaleString('en-IN')}
                     </span>
                   )}
-                  <span className={`font-extrabold ${offerAdjustedPrice < totalPrice ? 'text-green-600' : ''}`}>
-                    ₹{offerAdjustedPrice.toLocaleString('en-IN')}
+                  <span className={`font-extrabold ${buttonDisplayPrice < totalPrice ? 'text-green-600' : ''}`}>
+                    ₹{buttonDisplayPrice.toLocaleString('en-IN')}
                   </span>
                 </div>
               </button>
@@ -1113,9 +1120,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 p-2.5 sm:p-3 md:hidden shadow-2xl flex items-center justify-between gap-3 animate-in slide-in-from-bottom-5 duration-200 select-none">
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-base font-display font-black text-gray-950">
-                ₹{offerAdjustedPrice.toLocaleString('en-IN')}
+              <span className={`text-base font-display font-black ${buttonDisplayPrice < offerAdjustedPrice ? 'text-emerald-700' : 'text-gray-950'}`}>
+                ₹{buttonDisplayPrice.toLocaleString('en-IN')}
               </span>
+              {buttonDisplayPrice < offerAdjustedPrice && (
+                <span className="text-[11px] text-gray-400 line-through font-semibold">
+                  ₹{offerAdjustedPrice.toLocaleString('en-IN')}
+                </span>
+              )}
               {selectedSize && (
                 <span className="text-[9.5px] uppercase font-bold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded">
                   {selectedSize.name}
@@ -1123,7 +1135,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               )}
             </div>
             <span className="text-[9px] text-emerald-600 font-bold tracking-tight truncate">
-              {offerAdjustedPrice >= 999 ? '🎉 Free Delivery' : 'Fast Pan-India Dispatch'}
+              {buttonDisplayPrice >= 999 ? '🎉 Free Delivery' : 'Fast Pan-India Dispatch'}
             </span>
           </div>
 

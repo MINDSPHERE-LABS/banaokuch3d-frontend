@@ -1,11 +1,17 @@
 import React, { useMemo } from 'react';
 import { 
   X, ShoppingBag, Trash2, Plus, Minus, ArrowRight, ShieldCheck, 
-  Truck, Flame, CheckCircle2 
+  Truck, Flame, CheckCircle2, Tag 
 } from 'lucide-react';
 import type { Product, StoreSettings } from '../types';
 import { ProductMedia } from './ProductMedia';
 import { calculateCartItems, groupCalculatedCartItems, type GroupedCartItem } from '../utils/cartOffers';
+import {
+  getAppliedCartPricing,
+  getCheckoutOfferPercent,
+  getGroupCouponOffer,
+  useAppliedCouponCode
+} from '../utils/coupons';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -55,6 +61,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const [appliedCoupon, setAppliedCoupon] = useAppliedCouponCode();
+
   const calculatedItems = useMemo(() => calculateCartItems(cart), [cart]);
   const groupedItems = useMemo(() => groupCalculatedCartItems(calculatedItems), [calculatedItems]);
 
@@ -62,16 +70,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     return calculatedItems.reduce((acc, item) => acc + item.final_price, 0);
   }, [calculatedItems]);
 
+  const cartOffer = useMemo(
+    () => getAppliedCartPricing(calculatedItems, appliedCoupon),
+    [calculatedItems, appliedCoupon]
+  );
+  const displayTotal = cartOffer.finalSubtotal;
+
   const originalTotal = useMemo(() => {
     return calculatedItems.reduce((acc, item) => acc + (item.original_unit_price || item.price || 0), 0);
   }, [calculatedItems]);
 
   const totalDiscount = originalTotal - subtotal;
   const freeItemsCount = calculatedItems.filter(item => item.is_free).length;
+  const availableOfferPercent = useMemo(() => getCheckoutOfferPercent(calculatedItems), [calculatedItems]);
 
   const threshold = storeSettings?.delivery_charge_threshold ?? 999;
-  const progressPercent = Math.min(100, Math.round((subtotal / threshold) * 100));
-  const amountForFreeDelivery = Math.max(0, threshold - subtotal);
+  const progressPercent = Math.min(100, Math.round((displayTotal / threshold) * 100));
+  const amountForFreeDelivery = Math.max(0, threshold - displayTotal);
 
   if (!isOpen) return null;
 
@@ -110,7 +125,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {/* 2. Free Delivery Meter */}
           <div className="px-4 sm:px-5 py-3 bg-zinc-50 border-b border-gray-100">
             <div className="flex items-center justify-between text-xs mb-1.5 font-bold">
-              {subtotal >= threshold ? (
+              {displayTotal >= threshold ? (
                 <span className="text-emerald-700 flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px]">
                   <CheckCircle2 size={14} className="text-emerald-600" />
                   🎉 You unlocked FREE Delivery across India!
@@ -125,7 +140,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
               <div 
                 className={`h-full transition-all duration-500 rounded-full ${
-                  subtotal >= threshold ? 'bg-emerald-500' : 'bg-gradient-to-r from-amber-400 to-amber-600'
+                  displayTotal >= threshold ? 'bg-emerald-500' : 'bg-gradient-to-r from-amber-400 to-amber-600'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
@@ -170,6 +185,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 const item = group.sample_item;
                 const unitPrice = group.original_unit_price || item.original_unit_price || item.price || 89;
                 const isGroupFree = group.is_free;
+                const itemOffer = getGroupCouponOffer(group, appliedCoupon);
 
                 return (
                   <div key={group.group_id || groupIdx} className="pt-3.5 first:pt-0 flex gap-3 sm:gap-4 items-start">
@@ -280,15 +296,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <div className="text-xs sm:text-sm font-black text-gray-950">
                             {isGroupFree ? (
                               <span className="text-emerald-600 uppercase font-black">FREE</span>
+                            ) : itemOffer.hasOfferApplied ? (
+                              <span className="text-emerald-700">₹{itemOffer.offeredTotalPrice.toLocaleString('en-IN')}</span>
                             ) : (
                               <span>₹{group.total_final_price.toLocaleString('en-IN')}</span>
                             )}
                           </div>
-                          {isGroupFree && (
+                          {isGroupFree ? (
                             <span className="text-[10px] text-gray-400 line-through block">
                               ₹{(unitPrice * group.quantity).toLocaleString('en-IN')}
                             </span>
-                          )}
+                          ) : itemOffer.hasOfferApplied ? (
+                            <div className="flex items-center justify-end gap-1 mt-0.5">
+                              <span className="text-[10px] text-gray-400 line-through">
+                                ₹{group.total_final_price.toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1 rounded">
+                                {cartOffer.appliedCode}
+                              </span>
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -301,15 +328,54 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {/* 5. Footer Total & Checkout Button */}
           {cart.length > 0 && (
             <div className="p-4 sm:p-5 border-t border-gray-150 bg-white space-y-3 z-10 shadow-lg">
+              {/* Offer Strip */}
+              {cartOffer.valid && cartOffer.discountAmount > 0 ? (
+                <div className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0 text-[11px] font-bold text-emerald-800">
+                    <Tag size={12} className="shrink-0 text-emerald-700" />
+                    <span className="truncate">
+                      <span className="font-mono font-black">{cartOffer.appliedCode}</span> applied · Save ₹{cartOffer.discountAmount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAppliedCoupon(null)}
+                    className="text-[10px] font-bold text-red-600 hover:text-red-700 cursor-pointer shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 bg-gray-50 border border-dashed border-gray-300 rounded-xl px-3 py-1.5">
+                  <span className="text-[10.5px] font-semibold text-gray-700 truncate">
+                    Extra {availableOfferPercent}% off online · <span className="font-mono font-black text-gray-900">PREPAID15</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAppliedCoupon('PREPAID15')}
+                    className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-gray-950 text-white hover:bg-gray-800 cursor-pointer shrink-0"
+                  >
+                    Apply
+                  </button>
+                </div>
+              )}
+
               {/* Exact Product Total Row */}
               <div className="flex items-baseline justify-between">
                 <div>
                   <span className="text-xs text-gray-900 font-black block uppercase tracking-wider">Total</span>
-                  <span className="text-[10px] text-gray-400">Delivery &amp; discounts calculated at checkout</span>
+                  <span className="text-[10px] text-gray-400">
+                    {cartOffer.discountAmount > 0 ? 'Offered price applied (online payment)' : 'Delivery & discounts calculated at checkout'}
+                  </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-xl sm:text-2xl font-display font-black text-gray-950">
-                    ₹{subtotal.toLocaleString('en-IN')}
+                  {cartOffer.discountAmount > 0 && (
+                    <span className="text-xs text-gray-400 line-through font-semibold block">
+                      ₹{cartOffer.subtotal.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                  <span className={`text-xl sm:text-2xl font-display font-black ${cartOffer.discountAmount > 0 ? 'text-emerald-700' : 'text-gray-950'}`}>
+                    ₹{displayTotal.toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>

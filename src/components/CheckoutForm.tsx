@@ -8,6 +8,7 @@ import { calculateCartItems, groupCalculatedCartItems } from '../utils/cartOffer
 import {
   CHECKOUT_COUPON_OFFERS,
   getCheckoutOfferPercent,
+  getGroupCouponOffer,
   getSavedCouponCode,
   saveCouponCode,
   validateCheckoutCoupon
@@ -748,7 +749,12 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   Return to Shop
                 </button>
               </div>
-            ) : groupedCart.map((group) => (
+            ) : groupedCart.map((group) => {
+              const itemOffer =
+                paymentMethod === 'razorpay_upi' && couponValidation.valid
+                  ? getGroupCouponOffer(group, appliedCoupon)
+                  : null;
+              return (
               <div key={group.group_id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-bold text-gray-950 truncate" title={group.title}>
@@ -757,6 +763,15 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {group.is_free ? (
                       <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">FREE</span>
+                    ) : itemOffer?.hasOfferApplied ? (
+                      <>
+                        <span className="text-xs font-black text-emerald-700">
+                          ₹{itemOffer.offeredTotalPrice.toLocaleString('en-IN')}
+                        </span>
+                        <span className="text-[10px] text-gray-400 line-through">
+                          ₹{group.total_final_price.toLocaleString('en-IN')}
+                        </span>
+                      </>
                     ) : (
                       <span className="text-xs font-black text-gray-900">
                         ₹{group.total_final_price.toLocaleString('en-IN')}
@@ -826,7 +841,8 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Simple Coupon Control (when UPI online payment is enabled) */}

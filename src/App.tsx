@@ -5,6 +5,12 @@ import { fetchStoreSettings } from './api/settings';
 import { getEffectivePrice } from './utils/price';
 import { calculateCartItems, groupCalculatedCartItems } from './utils/cartOffers';
 import type { GroupedCartItem } from './utils/cartOffers';
+import {
+  getAppliedCartPricing,
+  getCheckoutOfferPercent,
+  getGroupCouponOffer,
+  useAppliedCouponCode
+} from './utils/coupons';
 import type { Product, StoreSettings } from './types';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetails } from './components/ProductDetails';
@@ -141,6 +147,7 @@ function App() {
   const isInitialUrlChecked = useRef(false);
   
   // Cart & Wishlist state (hydrate guest cart immediately from localStorage so refresh never flashes empty)
+  const [appliedCartCoupon, setAppliedCartCoupon] = useAppliedCouponCode();
   const [cart, setCart] = useState<Product[]>(() => {
     if (localStorage.getItem('bk3d_token')) return [];
     try {
@@ -2286,7 +2293,8 @@ function formatDateSafe(dateStr: any): string {
         {activeTab === 'cart' && (() => {
           const calculatedCart = calculateCartItems(cart);
           const groupedCart = groupCalculatedCartItems(calculatedCart);
-          const cartSubtotal = calculatedCart.reduce((sum, item) => sum + item.final_price, 0);
+          const cartOffer = getAppliedCartPricing(calculatedCart, appliedCartCoupon);
+          const availableOfferPercent = getCheckoutOfferPercent(calculatedCart);
 
           return (
             <div className="animate-in fade-in duration-200">
@@ -2302,6 +2310,7 @@ function formatDateSafe(dateStr: any): string {
                   {/* Cart Items List */}
                   <div className="flex-1 w-full flex flex-col gap-3">
                     {groupedCart.map((group) => {
+                      const itemOffer = getGroupCouponOffer(group, appliedCartCoupon);
                       const handleOpenFromCart = () => {
                         const targetId = group.sample_item.id || group.sample_item._id;
                         const canonical = productsList.find(
@@ -2333,12 +2342,20 @@ function formatDateSafe(dateStr: any): string {
                           {group.selected_size && (
                             <span className="text-[10px] font-semibold text-gray-500 block mt-0.5">Size: {group.selected_size}</span>
                           )}
-                          <div className="flex items-center gap-2 mt-1">
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
                             {group.is_free ? (
                               <>
                                 <span className="text-xs text-gray-400 line-through">₹{group.original_unit_price.toLocaleString('en-IN')}</span>
                                 <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                                   ₹0 FREE ({group.offer_applied || 'Offer Applied'})
+                                </span>
+                              </>
+                            ) : itemOffer.hasOfferApplied ? (
+                              <>
+                                <span className="text-xs font-black text-emerald-700">₹{itemOffer.offeredTotalPrice.toLocaleString('en-IN')}</span>
+                                <span className="text-[11px] text-gray-400 line-through">₹{group.total_final_price.toLocaleString('en-IN')}</span>
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
+                                  {cartOffer.appliedCode}
                                 </span>
                               </>
                             ) : (
@@ -2385,9 +2402,46 @@ function formatDateSafe(dateStr: any): string {
 
                   {/* Summary Sidebar */}
                   <div className="w-full lg:w-80 shrink-0 bg-gray-50 border border-gray-200 p-5 rounded-2xl flex flex-col gap-3 text-left">
+                    {cartOffer.valid && cartOffer.discountAmount > 0 ? (
+                      <div className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs">
+                        <span className="font-bold text-emerald-800">
+                          <span className="font-mono font-black">{cartOffer.appliedCode}</span> applied (-₹{cartOffer.discountAmount.toLocaleString('en-IN')})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAppliedCartCoupon(null)}
+                          className="text-[11px] font-bold text-red-600 hover:text-red-700 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 bg-white border border-dashed border-gray-300 rounded-xl px-3 py-2 text-xs">
+                        <span className="text-[11px] font-semibold text-gray-700">
+                          Extra {availableOfferPercent}% off online (<span className="font-mono font-black">PREPAID15</span>)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAppliedCartCoupon('PREPAID15')}
+                          className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-gray-950 text-white hover:bg-gray-800 cursor-pointer"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    )}
+
                     <div className="flex justify-between items-center text-sm font-black">
                       <span className="text-gray-900">Total ({cart.length} {cart.length === 1 ? 'item' : 'items'})</span>
-                      <span className="text-brand-600 text-base">₹{cartSubtotal.toLocaleString('en-IN')}</span>
+                      <div className="text-right">
+                        {cartOffer.discountAmount > 0 && (
+                          <span className="text-xs text-gray-400 line-through font-semibold mr-2">
+                            ₹{cartOffer.subtotal.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                        <span className={`text-base ${cartOffer.discountAmount > 0 ? 'text-emerald-700' : 'text-brand-600'}`}>
+                          ₹{cartOffer.finalSubtotal.toLocaleString('en-IN')}
+                        </span>
+                      </div>
                     </div>
                     <button 
                       onClick={handleCheckout}
