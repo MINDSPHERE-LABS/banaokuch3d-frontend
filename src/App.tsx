@@ -2323,10 +2323,10 @@ function formatDateSafe(dateStr: any): string {
                         <button
                           type="button"
                           onClick={handleOpenFromCart}
-                          className="w-14 h-14 sm:w-16 sm:h-16 bg-gray-50 p-1.5 rounded-xl shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                          className="w-14 h-14 sm:w-16 sm:h-16 bg-gray-50 overflow-hidden rounded-xl shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
                           title={`View ${group.title}`}
                         >
-                          <ProductMedia src={group.thumbnail} alt={group.title} mode="thumb" className="w-full h-full object-contain" />
+                          <ProductMedia src={group.thumbnail} alt={group.title} mode="thumb" className="w-full h-full object-cover" />
                         </button>
                         <div className="flex-grow min-w-0 text-left">
                           <a

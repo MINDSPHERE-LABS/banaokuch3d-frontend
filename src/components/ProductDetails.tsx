@@ -388,7 +388,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               src={gallery[activeImageIndex]}
               alt={product.title}
               mode="player"
-              className="w-full h-full object-contain transition-all duration-300 rounded-none group-hover:scale-[1.01] block"
+              className="w-full h-full object-cover transition-all duration-300 rounded-none group-hover:scale-[1.01] block"
             />
 
               {/* Maximize Button (Over Image Bottom-Left Corner, Transparent Glass Style) */}
@@ -435,11 +435,11 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                 <button
                   key={idx}
                   onClick={() => setActiveImageIndex(idx)}
-                  className={`w-16 h-16 rounded-none border-2 overflow-hidden bg-[#f8f9fa] p-0.5 shrink-0 transition-all cursor-pointer ${
+                  className={`w-16 h-16 rounded-none border-2 overflow-hidden bg-[#f8f9fa] shrink-0 transition-all cursor-pointer ${
                     activeImageIndex === idx ? 'border-[#041E42] shadow-sm' : 'border-gray-200 opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <ProductMedia src={img} alt="" mode="thumb" className="w-full h-full object-contain rounded-none" />
+                  <ProductMedia src={img} alt="" mode="thumb" className="w-full h-full object-cover rounded-none" />
                 </button>
               ))}
             </div>

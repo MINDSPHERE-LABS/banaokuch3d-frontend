@@ -196,14 +196,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         onClose();
                         onViewProduct?.(item);
                       }}
-                      className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg bg-[#f8f9fa] overflow-hidden relative border border-gray-150 p-1 cursor-pointer hover:opacity-90 transition-opacity"
+                      className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg bg-[#f8f9fa] overflow-hidden relative border border-gray-150 cursor-pointer hover:opacity-90 transition-opacity"
                       title={`View ${group.title || item.title}`}
                     >
                       <ProductMedia
                         src={group.thumbnail || item.thumbnail}
                         alt={group.title || item.title}
                         mode="thumb"
-                        className="w-full h-full object-contain"
+                        className="w-full h-full object-cover"
                       />
                       {isGroupFree && (
                         <span className="absolute bottom-1 left-1 bg-emerald-600 text-white text-[8px] font-black uppercase px-1 py-0.2 rounded shadow-xs">

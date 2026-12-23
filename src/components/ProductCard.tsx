@@ -39,7 +39,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       className="group bg-white cursor-pointer flex flex-col h-full select-none text-left"
     >
       {/* Product Image Container - 1:1 Square Aspect Ratio */}
-      <div className="relative aspect-square overflow-hidden bg-[#f8f9fa] border-0 p-1.5 w-full flex items-center justify-center">
+      <div className="relative aspect-square overflow-hidden bg-[#f8f9fa] border-0 w-full flex items-center justify-center">
         {/* Top-Left Product Badge ("Best Seller") */}
         {product.best_seller && (
           <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
@@ -76,7 +76,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             target.onerror = null;
             target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><rect width="300" height="300" fill="%23f8fafc"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="14" fill="%2364748b">3D Logo Image</text></svg>';
           }}
-          className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-103"
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103"
         />
       </div>
 
