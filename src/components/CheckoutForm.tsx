@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { User, Mail, Phone, MapPin, Building, Globe, Compass, ShoppingBag, CreditCard, ArrowLeft, X, ShieldCheck } from 'lucide-react';
 import type { Product, StoreSettings } from '../types';
 import type { SavedAddress } from '../api/auth';
-import { createRazorpayPaymentLink } from '../api/payment';
+import {
+  createRazorpayOrder,
+  createRazorpayPaymentLink,
+  loadRazorpayScript,
+  verifyRazorpayPayment
+} from '../api/payment';
 import { getEffectivePrice } from '../utils/price';
 import { calculateCartItems, groupCalculatedCartItems } from '../utils/cartOffers';
 import {
@@ -81,6 +86,11 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const [couponInput, setCouponInput] = useState<string>(() => getSavedCouponCode());
   const [appliedCoupon, setAppliedCoupon] = useState<string>(() => getSavedCouponCode());
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+
+  // Preload Razorpay Standard Checkout script so opening payment is instant
+  React.useEffect(() => {
+    loadRazorpayScript();
+  }, []);
 
   const threshold = storeSettings?.delivery_charge_threshold ?? 999;
   const charge = storeSettings?.delivery_charge ?? 70;
@@ -337,12 +347,126 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       return;
     }
 
-    // Razorpay Hosted Redirect Checkout (supports both logged-in and guest checkout)
+    // Razorpay Standard Checkout Modal (skips mobile re-entry screen, opens directly on UPI/Card options)
     setIsProcessingPayment(true);
     try {
       const origin = window.location.origin + window.location.pathname;
       const receipt = `rcpt_${Date.now()}`;
 
+      const [scriptLoaded, orderRes] = await Promise.all([
+        loadRazorpayScript(),
+        createRazorpayOrder(token, grandTotal, receipt).catch(() => null)
+      ]);
+
+      const canOpenStandardCheckout = Boolean(
+        scriptLoaded &&
+        typeof window !== 'undefined' &&
+        window.Razorpay &&
+        orderRes?.success &&
+        orderRes?.razorpay_order_id &&
+        !orderRes.mock
+      );
+
+      if (canOpenStandardCheckout && orderRes) {
+        // 1. Pre-save pending order in MongoDB with razorpay_order_id for webhook & verification lookup
+        try {
+          await onSubmit({
+            name: name.trim(),
+            email: email.trim(),
+            phone: fullPhone,
+            address: fullAddress,
+            paymentMethod: 'Razorpay UPI',
+            couponCode: couponDiscount > 0 ? appliedCoupon : undefined,
+            couponDiscount: couponDiscount,
+            savedAddress: savedAddressPayload,
+            paymentDetails: {
+              order_id: receipt,
+              razorpay_order_id: orderRes.razorpay_order_id,
+              status: 'Pending Payment',
+              payment_status: 'pending'
+            }
+          });
+        } catch (err: any) {
+          console.error('Failed to save pending order to database:', err);
+        }
+
+        const rzp = new window.Razorpay({
+          key: orderRes.key_id,
+          amount: orderRes.amount,
+          currency: orderRes.currency || 'INR',
+          name: 'Banaokuch3D',
+          description: 'Banaokuch3D',
+          order_id: orderRes.razorpay_order_id,
+          prefill: {
+            name: name.trim(),
+            email: email.trim(),
+            contact: `+${fullPhone}`
+          },
+          readonly: {
+            contact: true,
+            email: true,
+            name: true
+          },
+          notes: {
+            order_id: receipt,
+            receipt: receipt
+          },
+          theme: {
+            color: '#041E42'
+          },
+          handler: async (rzpResponse: any) => {
+            try {
+              const rzpOrderId = rzpResponse.razorpay_order_id || orderRes.razorpay_order_id;
+              await verifyRazorpayPayment(token, {
+                razorpay_order_id: rzpOrderId,
+                razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                razorpay_signature: rzpResponse.razorpay_signature
+              });
+              try {
+                localStorage.removeItem('bk3d_pending_order');
+              } catch {}
+              await onSubmit({
+                name: name.trim(),
+                email: email.trim(),
+                phone: fullPhone,
+                address: fullAddress,
+                paymentMethod: 'Razorpay UPI',
+                couponCode: couponDiscount > 0 ? appliedCoupon : undefined,
+                couponDiscount: couponDiscount,
+                savedAddress: savedAddressPayload,
+                paymentDetails: {
+                  order_id: receipt,
+                  razorpay_order_id: rzpOrderId,
+                  razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                  status: 'Processing',
+                  payment_status: 'paid'
+                }
+              });
+            } catch (verifyErr: any) {
+              console.error('Razorpay payment verification failed:', verifyErr);
+              alert(verifyErr?.message || 'Payment verification failed. Please contact support with your payment ID.');
+            } finally {
+              setIsProcessingPayment(false);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setIsProcessingPayment(false);
+            }
+          }
+        });
+
+        rzp.on('payment.failed', (failResp: any) => {
+          console.error('Razorpay checkout payment.failed:', failResp?.error);
+          setIsProcessingPayment(false);
+          alert(failResp?.error?.description || 'Payment failed or was cancelled. Please try again.');
+        });
+
+        rzp.open();
+        return;
+      }
+
+      // Fallback to hosted Payment Link if checkout.js script is blocked or in local mock mode
       // 1. Create order in MongoDB with status "Pending Payment" before redirecting
       try {
         await onSubmit({
@@ -430,8 +554,8 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       // Direct hosted gateway redirect
       window.location.href = linkRes.short_url;
     } catch (err: any) {
-      console.error('Razorpay redirect error:', err);
-      alert(err.message || 'Error redirecting to Razorpay payment gateway.');
+      console.error('Razorpay checkout error:', err);
+      alert(err.message || 'Error opening Razorpay payment gateway.');
       setIsProcessingPayment(false);
     }
   };

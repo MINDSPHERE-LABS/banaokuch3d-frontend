@@ -2965,7 +2965,9 @@ function formatDateSafe(dateStr: any): string {
                 cod_fee: codFeeCost,
                 applied_offers: appliedOffers,
                 status: orderStatus,
-                payment_status: paymentStatus
+                payment_status: paymentStatus,
+                razorpay_order_id: details.paymentDetails?.razorpay_order_id || undefined,
+                razorpay_payment_id: details.paymentDetails?.razorpay_payment_id || undefined
               };
 
               // Save order to MongoDB database (works for both logged-in and guest checkout)
@@ -2975,8 +2977,9 @@ function formatDateSafe(dateStr: any): string {
                 console.error("Order database persistence failed:", e);
               }
 
-              // Trigger Success Confirmation Popup Modal ONLY for Cash on Delivery immediately
-              if (details.paymentMethod === 'Cash on Delivery') {
+              // Trigger Success Confirmation Popup Modal for COD or verified paid Razorpay Standard Checkout
+              const isPaidOnline = details.paymentMethod !== 'Cash on Delivery' && paymentStatus === 'paid';
+              if (details.paymentMethod === 'Cash on Delivery' || isPaidOnline) {
                 setCompletedOrder(orderPayload);
 
                 if (!buyNowItems) {
@@ -2984,7 +2987,7 @@ function formatDateSafe(dateStr: any): string {
                 }
                 setBuyNowItems(null);
                 setActiveTab('home');
-                showToast("🎉 Order placed successfully!");
+                showToast(isPaidOnline ? "🎉 Payment verified & order placed!" : "🎉 Order placed successfully!");
               }
             }}
           />
