@@ -71,6 +71,27 @@ const HERO_SLIDES = [
   }
 ];
 
+const HOME_GIF_CATEGORIES = [
+  {
+    title: 'Logo Signs',
+    category: 'Logo Signs',
+    gif: '/categories/logo-signs.webp',
+    subtitle: 'Desk & Wall Logos'
+  },
+  {
+    title: 'Anime Figures',
+    category: 'Anime Figures',
+    gif: '/categories/anime-figures.webp',
+    subtitle: '3D Collectibles'
+  },
+  {
+    title: 'Props',
+    category: 'Props',
+    gif: '/categories/props.webp',
+    subtitle: 'Cosplay & Replicas'
+  }
+];
+
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -861,6 +882,28 @@ function formatDateSafe(dateStr: any): string {
 
       if (selLower === 'custom 3d prints') {
         return pCat.includes('custom 3d') || Boolean(p.allow_photo_upload);
+      }
+
+      if (selLower === 'anime figures' || selLower === 'anime figure') {
+        return (
+          pCat === 'anime figures' ||
+          pCat.includes('anime') ||
+          pCat.includes('figure') ||
+          pTitle.includes('anime') ||
+          pTitle.includes('figure')
+        );
+      }
+
+      if (selLower === 'props' || selLower === 'prop') {
+        return (
+          pCat === 'props' ||
+          pCat.includes('prop') ||
+          pCat.includes('cosplay') ||
+          pTitle.includes('prop') ||
+          pTitle.includes('mask') ||
+          pTitle.includes('helmet') ||
+          pTitle.includes('replica')
+        );
       }
 
       if (selLower.includes('car')) {
@@ -1923,6 +1966,49 @@ function formatDateSafe(dateStr: any): string {
                 })()}
               </div>
             </div>
+
+            {/* 3-Column Animated GIF Categories Section below Studio Drops & New Arrivals */}
+            <section className="mb-12 text-left select-none">
+              <div className="flex items-center justify-between mb-4 border-b border-gray-150 pb-2">
+                <h2 className="text-xl sm:text-2xl font-display font-black text-[#0e0d0d] tracking-tight uppercase">
+                  SHOP BY CATEGORY
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleCategorySelect(null)}
+                  className="text-[#0e0d0d] font-bold text-xs sm:text-sm underline hover:text-black cursor-pointer uppercase tracking-wider"
+                >
+                  VIEW ALL
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-5">
+                {HOME_GIF_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.category}
+                    type="button"
+                    onClick={() => handleCategorySelect(cat.category)}
+                    className="group relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-zinc-950 border border-gray-200 cursor-pointer text-left p-0 rounded-none shadow-xs hover:shadow-lg transition-all"
+                    aria-label={`Browse ${cat.title}`}
+                  >
+                    <img
+                      src={cat.gif}
+                      alt={cat.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-1.5 bottom-1.5 sm:inset-x-3 sm:bottom-3 flex items-end justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-3 sm:py-1.5 bg-white group-hover:bg-amber-400 text-black text-[9px] sm:text-xs font-black uppercase tracking-wider rounded-none shadow-md transition-colors leading-none">
+                        <span className="truncate">{cat.title}</span>
+                        <ArrowRight size={11} className="shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
 
             {/* Authentic Customer Reviews & Social Proof */}
             <div className="-mx-4 sm:-mx-6 lg:-mx-8">

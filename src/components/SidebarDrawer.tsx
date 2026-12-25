@@ -24,6 +24,8 @@ interface SidebarDrawerProps {
 
 const CORE_CATEGORIES = [
   { label: 'Logo Signs', category: 'Logo Signs' },
+  { label: 'Anime Figures', category: 'Anime Figures' },
+  { label: 'Props', category: 'Props' },
   { label: 'Lamp / Light Box', category: 'Lamp / Light Box' },
   { label: 'Custom Name / Signs / Logo', category: 'Custom Name / Signs / Logo' },
   { label: 'Custom 3D Prints', category: 'Custom 3D Prints', isCustomPrints: true }
