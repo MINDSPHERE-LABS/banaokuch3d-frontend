@@ -329,15 +329,9 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       return;
     }
 
-    // Razorpay Hosted Redirect Checkout
+    // Razorpay Hosted Redirect Checkout (supports both logged-in and guest checkout)
     setIsProcessingPayment(true);
     try {
-      if (!token) {
-        alert('Authentication session expired. Please log in again.');
-        setIsProcessingPayment(false);
-        return;
-      }
-
       const origin = window.location.origin + window.location.pathname;
       const receipt = `rcpt_${Date.now()}`;
 

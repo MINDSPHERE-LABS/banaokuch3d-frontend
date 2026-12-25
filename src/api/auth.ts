@@ -315,7 +315,7 @@ export interface OrderPayload {
   failure_reason?: string;
 }
 
-export async function createOrder(token: string, orderData: OrderPayload): Promise<any> {
+export async function createOrder(token: string | null, orderData: OrderPayload): Promise<any> {
   const apiBase = await API_BASE();
   const res = await fetch(`${apiBase}/orders`, {
     method: 'POST',

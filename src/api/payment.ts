@@ -24,7 +24,7 @@ export interface RazorpayOrderResponse {
   error?: string;
 }
 
-export async function createRazorpayOrder(token: string, amount: number, receipt?: string): Promise<RazorpayOrderResponse> {
+export async function createRazorpayOrder(token: string | null, amount: number, receipt?: string): Promise<RazorpayOrderResponse> {
   const apiBase = await API_BASE();
   const res = await fetch(`${apiBase}/payment/create-order`, {
     method: 'POST',
@@ -41,7 +41,7 @@ export async function createRazorpayOrder(token: string, amount: number, receipt
 }
 
 export async function verifyRazorpayPayment(
-  token: string,
+  token: string | null,
   details: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
 ): Promise<{ success: boolean; message: string }> {
   const apiBase = await API_BASE();
@@ -80,7 +80,7 @@ export interface RazorpayLinkResponse {
 }
 
 export async function createRazorpayPaymentLink(
-  token: string,
+  token: string | null,
   details: {
     amount: number;
     receipt: string;
@@ -108,7 +108,7 @@ export async function createRazorpayPaymentLink(
 }
 
 export async function verifyRazorpayPaymentLink(
-  token: string,
+  token: string | null,
   details: {
     razorpay_payment_id: string;
     razorpay_payment_link_id: string;

@@ -605,10 +605,6 @@ function formatDateSafe(dateStr: any): string {
 
       if (paymentId && linkId && refId && linkStatus && signature) {
         const savedToken = token || localStorage.getItem('bk3d_token');
-        if (!savedToken) {
-          alert('Payment returned, but user session token not found.');
-          return;
-        }
 
         // Check and remove the pending order synchronously before starting the async verify link.
         // This prevents duplicate submissions during concurrent React 18 strict mode double-renders.
@@ -1183,16 +1179,10 @@ function formatDateSafe(dateStr: any): string {
     fetchStoreSettings()
       .then((data) => setStoreSettings(data))
       .catch((err) => console.error("Failed to refresh settings:", err));
-
-    if (!isLoggedIn) {
-      setIntendedAction({ type: 'BUY_NOW', payload: items });
-      setAuthModalOpen(true);
-    } else {
-      setActiveTab('checkout');
-    }
+    setActiveTab('checkout');
   };
 
-  // Protected Action: Cart Checkout
+  // Guest & Authenticated Cart Checkout
   const handleCheckout = () => {
     const missingPhotoItem = cart.find(it => Boolean(it.has_custom_options && it.allow_photo_upload && !it.custom_photo));
     if (missingPhotoItem) {
@@ -1202,11 +1192,6 @@ function formatDateSafe(dateStr: any): string {
       return;
     }
     setBuyNowItems(null);
-    if (!isLoggedIn) {
-      setIntendedAction({ type: 'CHECKOUT' });
-      setAuthModalOpen(true);
-      return;
-    }
     fetchStoreSettings()
       .then((data) => setStoreSettings(data))
       .catch((err) => console.error("Failed to refresh settings:", err));
@@ -2848,7 +2833,7 @@ function formatDateSafe(dateStr: any): string {
         )}
 
         {/* Checkout Delivery details view */}
-        {activeTab === 'checkout' && isLoggedIn && (
+        {activeTab === 'checkout' && (
           <CheckoutForm
             cart={buyNowItems ? buyNowItems : cart}
             token={token}
@@ -2983,13 +2968,11 @@ function formatDateSafe(dateStr: any): string {
                 payment_status: paymentStatus
               };
 
-              // Save order to MongoDB database
-              if (token) {
-                try {
-                  await createOrder(token, orderPayload);
-                } catch (e) {
-                  console.error("Order database persistence failed:", e);
-                }
+              // Save order to MongoDB database (works for both logged-in and guest checkout)
+              try {
+                await createOrder(token, orderPayload);
+              } catch (e) {
+                console.error("Order database persistence failed:", e);
               }
 
               // Trigger Success Confirmation Popup Modal ONLY for Cash on Delivery immediately
