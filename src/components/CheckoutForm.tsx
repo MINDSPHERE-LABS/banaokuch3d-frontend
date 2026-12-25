@@ -45,6 +45,14 @@ interface CheckoutFormProps {
   storeSettings?: StoreSettings;
 }
 
+function extractTenDigitPhone(raw?: string | null): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length > 10 && (digits.startsWith('91') || digits.startsWith('0'))) {
+    return digits.slice(-10);
+  }
+  return digits.slice(0, 10);
+}
+
 export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   cart,
   token,
@@ -61,7 +69,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const cleanInitialName = (initialName && initialName !== 'Guest' && initialName.toLowerCase() !== 'guest') ? initialName : '';
   const [name, setName] = useState(cleanInitialName);
   const [email, setEmail] = useState(initialEmail || '');
-  const [phone, setPhone] = useState(initialPhone || '');
+  const [phone, setPhone] = useState(() => extractTenDigitPhone(initialPhone));
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [stateVal, setStateVal] = useState('');
@@ -220,7 +228,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
     if (source.name && !name) setName(source.name);
     if (source.email && !email) setEmail(source.email);
-    if (source.phone && !phone) setPhone(source.phone);
+    if (source.phone && !phone) setPhone(extractTenDigitPhone(source.phone));
     if (source.address && !address) setAddress(source.address);
     else if (source.street && !address) setAddress(source.street + (source.apartment ? `, ${source.apartment}` : ''));
     if (source.city && !city) setCity(source.city);
@@ -254,8 +262,8 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       alert('Please enter a valid email address.');
       return;
     }
-    if (phone.length < 10) {
-      alert('Please enter a valid mobile number.');
+    if (!/^\d{10}$/.test(phone)) {
+      alert('Please enter a valid 10-digit mobile number.');
       return;
     }
     if (!pinCode.trim() || pinCode.length !== 6) {
@@ -292,11 +300,11 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
     } catch (e) {}
 
     const fullAddress = `${address.trim()}, ${city.trim()}, ${stateVal.trim()} - ${pinCode.trim()}`;
-    const fullPhone = phone;
+    const fullPhone = `91${phone}`;
     const savedAddressPayload: SavedAddress = {
       name: name.trim(),
       email: email.trim(),
-      phone: fullPhone.trim(),
+      phone: fullPhone,
       address: address.trim(),
       city: city.trim(),
       stateVal: stateVal.trim(),
@@ -400,7 +408,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
         receipt: receipt,
         name: name.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        phone: fullPhone,
         callback_url: origin,
         address: fullAddress,
         items: cart.map((it) => ({
@@ -486,21 +494,24 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
           <div className="flex flex-col gap-1">
             <label className="text-[9px] uppercase font-bold text-black">WhatsApp Mobile Number *</label>
-            <div className="relative">
-              <Phone size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="relative flex items-center">
+              <Phone size={13} className="absolute left-3 text-gray-400 pointer-events-none" />
+              <span className="absolute left-8 text-xs font-bold text-gray-700 select-none pointer-events-none">+91</span>
               <input
                 type="tel"
+                inputMode="numeric"
                 name="phone"
-                autoComplete="tel"
+                autoComplete="tel-national"
                 required
-                maxLength={15}
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/[^0-9+]/g, ''))}
-                placeholder="+91 9999999999"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                onChange={(e) => setPhone(extractTenDigitPhone(e.target.value))}
+                placeholder="9876543210"
+                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-16 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
               />
             </div>
-            <span className="text-[8.5px] text-gray-500">Order confirmation & tracking updates will be sent to this WhatsApp number.</span>
+            <span className="text-[8.5px] text-gray-500">Order confirmation &amp; tracking updates will be sent to this 10-digit WhatsApp number.</span>
           </div>
         </div>
 
