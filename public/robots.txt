@@ -4,5 +4,5 @@ Allow: /product/
 Allow: /?page=catalog
 Allow: /?category=*
 
-Sitemap: https://www.banaokuch3d.com/sitemap.xml
+Sitemap: https://banaokuch3d.in/sitemap.xml
 Sitemap: https://banaokuch3d-backend.onrender.com/sitemap.xml

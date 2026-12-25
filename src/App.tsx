@@ -1538,25 +1538,25 @@ function formatDateSafe(dateStr: any): string {
         <SEO
           title="Single Posters — Anime, Supercars, Cricket & Aesthetic Prints | Banaokuch3D"
           description="Explore high-definition single 3D logos printed on heavy 300+ GSM art cardstock with premium anti-glare matte lamination. Fast delivery across India."
-          canonicalUrl="https://banaokuch3d.com/?page=single-posters"
+          canonicalUrl="https://banaokuch3d.in/?page=single-posters"
         />
       ) : activeTab === 'category_page' && selectedCategory ? (
         <SEO
           categoryName={selectedCategory}
-          canonicalUrl={`https://banaokuch3d.com/?category=${encodeURIComponent(selectedCategory)}`}
+          canonicalUrl={`https://banaokuch3d.in/?category=${encodeURIComponent(selectedCategory)}`}
         />
       ) : activeTab === 'about' ? (
-        <SEO title="About Us | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=about" />
+        <SEO title="About Us | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=about" />
       ) : activeTab === 'terms' ? (
-        <SEO title="Terms of Service | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=terms" />
+        <SEO title="Terms of Service | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=terms" />
       ) : activeTab === 'shipping' ? (
-        <SEO title="Shipping Policy — Free Pan-India Delivery | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=shipping" />
+        <SEO title="Shipping Policy — Free Pan-India Delivery | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=shipping" />
       ) : activeTab === 'refund' ? (
-        <SEO title="Refund Policy | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=refund" />
+        <SEO title="Refund Policy | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=refund" />
       ) : activeTab === 'cancel_order' ? (
-        <SEO title="Cancel Order | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=cancel" />
+        <SEO title="Cancel Order | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=cancel" />
       ) : activeTab === 'privacy' ? (
-        <SEO title="Privacy Policy | Banaokuch3D" canonicalUrl="https://banaokuch3d.com/?page=privacy" />
+        <SEO title="Privacy Policy | Banaokuch3D" canonicalUrl="https://banaokuch3d.in/?page=privacy" />
       ) : (
         <SEO />
       )}

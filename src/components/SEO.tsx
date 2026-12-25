@@ -21,14 +21,14 @@ const DEFAULT_DESC =
   'Banaokuch3D — Shop precision 3D printed logos, gaming & automotive wall emblems, desk nameplates, and custom 3D signage crafted in premium PLA+ & PETG across India.';
 const DEFAULT_KEYWORDS =
   'Banaokuch3D, 3D printed logos India, custom 3D logo, 3D wall signage, 3D desk nameplate, gaming 3D logo, supercar 3D logo';
-const DEFAULT_CANONICAL = 'https://www.banaokuch3d.com/';
-const DEFAULT_OG_IMAGE = 'https://www.banaokuch3d.com/hero-banner.png';
+const DEFAULT_CANONICAL = 'https://banaokuch3d.in/';
+const DEFAULT_OG_IMAGE = 'https://banaokuch3d.in/hero-banner.png';
 
 function ensureAbsoluteUrl(url?: string | null): string {
   if (!url) return DEFAULT_OG_IMAGE;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
   const clean = url.startsWith('/') ? url : `/${url}`;
-  return `https://www.banaokuch3d.com${clean}`;
+  return `https://banaokuch3d.in${clean}`;
 }
 
 function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
@@ -101,7 +101,7 @@ export const SEO: React.FC<SEOProps> = ({
           : `Buy ${product.title} at Banaokuch3D. Precision physical 3D printed logo crafted in durable PLA+ / PETG with clean multi-color finish. Fast Pan-India Delivery.`;
       
       const slug = product.slug || product.id || (product as any)._id;
-      finalCanonical = `https://www.banaokuch3d.com/product/${slug}`;
+      finalCanonical = `https://banaokuch3d.in/product/${slug}`;
       finalOgType = 'product';
       finalPrice = product.price || finalPrice;
 
@@ -113,7 +113,7 @@ export const SEO: React.FC<SEOProps> = ({
     } else if (categoryName) {
       finalTitle = `${categoryName} 3D Printed Logos | Banaokuch3D`;
       finalDesc = `Explore the exclusive ${categoryName} collection at Banaokuch3D. Physical 3D printed logos and custom signage crafted with precision multi-color filaments.`;
-      finalCanonical = `https://www.banaokuch3d.com/?category=${encodeURIComponent(categoryName)}`;
+      finalCanonical = `https://banaokuch3d.in/?category=${encodeURIComponent(categoryName)}`;
     }
 
     // 2. Set document title
@@ -193,7 +193,7 @@ export const SEO: React.FC<SEOProps> = ({
             '@type': 'ListItem',
             position: 1,
             name: 'Home',
-            item: 'https://www.banaokuch3d.com/',
+            item: 'https://banaokuch3d.in/',
           },
           ...(product.category
             ? [
@@ -201,7 +201,7 @@ export const SEO: React.FC<SEOProps> = ({
                   '@type': 'ListItem',
                   position: 2,
                   name: product.category,
-                  item: `https://www.banaokuch3d.com/?category=${encodeURIComponent(product.category)}`,
+                  item: `https://banaokuch3d.in/?category=${encodeURIComponent(product.category)}`,
                 },
                 {
                   '@type': 'ListItem',
