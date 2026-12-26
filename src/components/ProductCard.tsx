@@ -125,13 +125,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
       )}
 
-      {/* Info Details Section matching reference screenshot */}
+      {/* Info Details Section */}
       <div className="flex flex-col gap-0.5 px-0.5 mt-1">
-        {/* MORE SIZES AVAILABLE */}
-        <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-medium">
-          MORE SIZES AVAILABLE
-        </span>
-
         {/* Product Title */}
         <h3 className="text-xs sm:text-sm font-normal text-gray-800 line-clamp-1 group-hover:text-black transition-colors">
           <a
