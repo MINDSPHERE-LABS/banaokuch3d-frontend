@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { Product } from '../types';
+import type { Product, StoreSettings } from '../types';
 import {
   ShoppingBag, ChevronLeft, ChevronRight, CreditCard,
   Plus, Minus, Maximize2, X, ZoomIn, ZoomOut,
@@ -29,6 +29,7 @@ interface ProductDetailsProps {
   onRefundClick?: () => void;
   onViewAllBestSellers?: () => void;
   isWishlisted?: boolean;
+  storeSettings?: StoreSettings;
 }
 
 export const ProductDetails: React.FC<ProductDetailsProps> = ({
@@ -42,8 +43,11 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   onViewDetails,
   onQuickAdd,
   onRefundClick,
-  onViewAllBestSellers
+  onViewAllBestSellers,
+  storeSettings
 }) => {
+  const freeDeliveryThreshold = storeSettings?.delivery_charge_threshold ?? 999;
+  const deliveryCharge = storeSettings?.delivery_charge ?? 70;
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const priceDisplay = getPriceDisplay(product);
@@ -521,7 +525,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                     }}
                     className="relative z-20 text-[11px] font-semibold text-gray-800 underline underline-offset-2 hover:text-black cursor-pointer leading-tight"
                   >
-                    Easy 5 days return
+                    Easy 5 days replacement
                   </a>
                 </div>
 
@@ -529,9 +533,18 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <div className="w-9 h-9 rounded-full bg-white shadow-2xs flex items-center justify-center text-gray-700">
                     <Truck size={15} />
                   </div>
-                  <span className="text-[11px] font-semibold text-gray-800 leading-tight">
-                    Free Delivery
-                  </span>
+                  <div className="flex flex-col items-center leading-tight">
+                    <span className="text-[11px] font-semibold text-gray-800">
+                      {freeDeliveryThreshold > 0
+                        ? `Free Delivery on ₹${freeDeliveryThreshold.toLocaleString('en-IN')}+`
+                        : 'Free Delivery'}
+                    </span>
+                    {freeDeliveryThreshold > 0 && deliveryCharge > 0 && (
+                      <span className="text-[9.5px] font-medium text-gray-500 mt-0.5">
+                        ₹{deliveryCharge.toLocaleString('en-IN')} below ₹{freeDeliveryThreshold.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="bg-[#e5e7eb] py-2 px-3 text-center">
@@ -1135,7 +1148,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               )}
             </div>
             <span className="text-[9px] text-emerald-600 font-bold tracking-tight truncate">
-              {buttonDisplayPrice >= 999 ? '🎉 Free Delivery' : 'Fast Pan-India Dispatch'}
+              {freeDeliveryThreshold <= 0 || buttonDisplayPrice >= freeDeliveryThreshold ? '🎉 Free Delivery' : 'Fast Pan-India Dispatch'}
             </span>
           </div>
 

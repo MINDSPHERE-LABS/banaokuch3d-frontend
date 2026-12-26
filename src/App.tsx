@@ -703,7 +703,9 @@ function formatDateSafe(dateStr: any): string {
   }, [productsList]);
 
   // Flashing Store Offers for Infinite Marquee Scroller below Navbar
-  const flashingOffers = useMemo(() => [
+  const flashingOffers = useMemo(() => {
+    const freeThreshold = storeSettings?.delivery_charge_threshold ?? 999;
+    return [
     {
       badge: "MEGA SALE",
       badgeColor: "bg-rose-600 text-white font-black",
@@ -716,8 +718,8 @@ function formatDateSafe(dateStr: any): string {
     {
       badge: "FREE DELIVERY",
       badgeColor: "bg-sky-600 text-white font-black",
-      highlight: "FREE DELIVERY OVER ₹999",
-      text: "Complimentary Pan-India shipping on all orders above ₹999",
+      highlight: freeThreshold > 0 ? `FREE DELIVERY OVER ₹${freeThreshold.toLocaleString('en-IN')}` : "FREE DELIVERY ACROSS INDIA",
+      text: freeThreshold > 0 ? `Complimentary Pan-India shipping on all orders above ₹${freeThreshold.toLocaleString('en-IN')}` : "Complimentary Pan-India shipping on all orders",
       icon: Truck,
       iconColor: "text-sky-400",
       glowBg: "bg-sky-500/10 border-sky-400/30 shadow-[0_0_8px_rgba(56,189,248,0.35)]"
@@ -734,13 +736,14 @@ function formatDateSafe(dateStr: any): string {
     {
       badge: "STORE OFFER",
       badgeColor: "bg-amber-400 text-black font-black",
-      highlight: "UP TO 70% OFF · FREE SHIPPING ₹999+",
+      highlight: freeThreshold > 0 ? `UP TO 70% OFF · FREE SHIPPING ₹${freeThreshold.toLocaleString('en-IN')}+` : "UP TO 70% OFF · FREE SHIPPING",
       text: "Shop Light Lamps, Special Edition & Anime 3D Creations",
       icon: Sparkles,
       iconColor: "text-amber-300 fill-amber-300/25",
       glowBg: "bg-amber-400/10 border-amber-400/30 shadow-[0_0_8px_rgba(251,191,36,0.25)]"
     }
-  ], []);
+  ];
+  }, [storeSettings?.delivery_charge_threshold]);
 
   // Filter products strictly for Category Page view (ensures Wall Sets, Split Posters, Single Posters never bleed into each other)
   const categoryProducts = useMemo(() => {
@@ -1817,6 +1820,7 @@ function formatDateSafe(dateStr: any): string {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               isWishlisted={wishlist.some((p) => (p.id || p._id) === (selectedProduct.id || selectedProduct._id))}
+              storeSettings={storeSettings || undefined}
             />
 
             {/* Brand Footer on Product Page */}
