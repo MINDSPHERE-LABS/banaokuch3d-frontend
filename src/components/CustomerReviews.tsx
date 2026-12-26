@@ -105,10 +105,6 @@ export const CustomerReviews: React.FC = () => {
     <section className="py-12 sm:py-16 bg-white text-left select-none border-t border-gray-100 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-7 sm:mb-9">
         <div className="pb-4 border-b border-gray-150">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-black tracking-widest uppercase bg-amber-500 text-black shadow-xs mb-1.5">
-            <Star size={11} className="fill-black" />
-            <span>4.9 / 5.0 RATED BY 2,400+ COLLECTORS</span>
-          </div>
           <h2 className="text-2xl sm:text-3xl font-display font-black text-gray-950 tracking-tight uppercase">
             Real Walls. Real Reviews.
           </h2>
