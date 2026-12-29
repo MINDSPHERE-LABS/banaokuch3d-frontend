@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Star, ShieldCheck } from 'lucide-react';
-import { getApiBaseSync } from '../api/config';
+import { getApiBase } from '../api/config';
 import { getImageUrl } from '../utils/image';
 
 interface CustomerReviewCard {
@@ -69,7 +69,8 @@ export const CustomerReviews: React.FC = () => {
     let active = true;
     const fetchReviews = async () => {
       try {
-        const res = await fetch(`${getApiBaseSync()}/reviews`);
+        const apiBase = await getApiBase();
+        const res = await fetch(`${apiBase}/reviews`);
         if (!res.ok) return;
         const data = await res.json();
         if (!active || !Array.isArray(data)) return;

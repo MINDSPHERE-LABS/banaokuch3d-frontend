@@ -1,4 +1,4 @@
-import { getApiBaseSync } from '../api/config';
+import { getApiBase, getApiBaseSync } from '../api/config';
 
 /**
  * Real-Time Active Visitor Tracking
@@ -20,12 +20,12 @@ export function initVisitorTracker(): () => void {
     } catch {}
   }
 
-  const sendHeartbeat = () => {
+  const sendHeartbeat = async () => {
     // Only send if tab is active/visible
     if (document.visibilityState !== 'visible') return;
 
     try {
-      const apiBase = getApiBaseSync();
+      const apiBase = await getApiBase();
       fetch(`${apiBase}/analytics/heartbeat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
