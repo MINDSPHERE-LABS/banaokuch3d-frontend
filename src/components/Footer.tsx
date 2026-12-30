@@ -44,11 +44,11 @@ export const Footer: React.FC<FooterProps> = ({
 
             <div className="flex flex-col gap-2 mt-1">
               <a 
-                href="mailto:support@banaokuch3d.com" 
+                href="mailto:infobanaokuch@gmail.com" 
                 className="flex items-center gap-2.5 text-gray-200 hover:text-[#e2b04c] transition-colors text-xs sm:text-sm font-semibold group"
               >
                 <Mail size={15} className="text-[#e2b04c]" />
-                <span className="underline underline-offset-2">support@banaokuch3d.com</span>
+                <span className="underline underline-offset-2">infobanaokuch@gmail.com</span>
               </a>
             </div>
 
@@ -127,7 +127,7 @@ export const Footer: React.FC<FooterProps> = ({
               <li><button type="button" onClick={() => onCategoryClick?.('Desk Stand 3D Logos')} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Desk & Signage</button></li>
               <li><button type="button" onClick={() => onCategoryClick?.('Custom 3D Prints')} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Custom 3D Prints</button></li>
               <li><button type="button" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })} className="hover:text-[#e2b04c] transition-colors bg-transparent border-0 p-0 text-left cursor-pointer font-medium">Happy Customers</button></li>
-              <li><a href="mailto:support@banaokuch3d.com" className="hover:text-[#e2b04c] transition-colors">Support</a></li>
+              <li><a href="mailto:infobanaokuch@gmail.com" className="hover:text-[#e2b04c] transition-colors">Support</a></li>
             </ul>
           </div>
 

@@ -72,7 +72,7 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
               </div>
               <div className="text-left">
                 <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider block">Prepaid Bonus</span>
-                <span className="text-xs sm:text-sm font-black text-gray-900">Extra 5% Off</span>
+                <span className="text-xs sm:text-sm font-black text-gray-900">Extra 15% Off</span>
               </div>
             </div>
 
@@ -154,10 +154,10 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
                     Free shipping on orders over ₹299
                   </h3>
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-950 text-xs font-bold mb-3">
-                    <span>✨ Extra 5% off on prepaid orders</span>
+                    <span>✨ Extra 15% off on prepaid orders (PREPAID15)</span>
                   </div>
                   <p className="text-xs text-gray-600 leading-relaxed">
-                    Pay securely using UPI (Google Pay, PhonePe, Paytm), Credit Cards, Debit Cards, or Netbanking. You get an instant extra 5% discount + zero shipping fees when ordering ₹299 or more.
+                    Pay securely using UPI (Google Pay, PhonePe, Paytm), Credit Cards, Debit Cards, or Netbanking. Apply code <strong>PREPAID15</strong> at checkout for an extra 15% instant discount + ₹0 COD fee + free shipping on orders ₹299 or more.
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-emerald-200/80 text-[11px] font-semibold text-emerald-900">
@@ -185,7 +185,7 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-gray-200 text-[11px] font-semibold text-gray-600">
-                  💡 Tip: Switch to Prepaid at checkout to save ₹80 COD fee + get 5% OFF!
+                  💡 Tip: Switch to Prepaid at checkout with code PREPAID15 to save ₹80 COD fee + get 15% OFF!
                 </div>
               </div>
             </div>
@@ -326,7 +326,7 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
             </ul>
 
             <p className="text-[11px] text-gray-500 leading-relaxed">
-              If your parcel sustains transit damage, simply email us an unboxing photo or video within 48 hours of delivery at <a href="mailto:support@banaokuch3d.com" className="text-[#041e42] underline font-bold">support@banaokuch3d.com</a> and we will dispatch a brand-new replacement at zero cost.
+              If your parcel sustains transit damage, simply email us an unboxing photo or video within 48 hours of delivery at <a href="mailto:infobanaokuch@gmail.com" className="text-[#041e42] underline font-bold">infobanaokuch@gmail.com</a> and we will dispatch a brand-new replacement at zero cost.
             </p>
           </div>
 
@@ -343,7 +343,7 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
 
             <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
               <a
-                href="mailto:support@banaokuch3d.com"
+                href="mailto:infobanaokuch@gmail.com"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-[#041e42] font-black text-xs hover:bg-[#e2b04c] hover:text-black transition-all cursor-pointer shadow-xs"
               >
                 <Mail size={15} />
