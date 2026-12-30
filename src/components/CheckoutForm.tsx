@@ -19,6 +19,7 @@ import {
   validateCheckoutCoupon
 } from '../utils/coupons';
 import { BrandBuffer } from './BrandBuffer';
+import { trackInitiateCheckout } from '../utils/metaPixel';
 
 declare global {
   interface Window {
@@ -87,10 +88,21 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const [appliedCoupon, setAppliedCoupon] = useState<string>(() => getSavedCouponCode());
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
+  const hasTrackedCheckoutRef = React.useRef(false);
+
   // Preload Razorpay Standard Checkout script so opening payment is instant
   React.useEffect(() => {
     loadRazorpayScript();
   }, []);
+
+  // Meta Pixel: InitiateCheckout once when checkout form opens
+  React.useEffect(() => {
+    if (!hasTrackedCheckoutRef.current && cart.length > 0) {
+      hasTrackedCheckoutRef.current = true;
+      const checkoutValue = calculateCartItems(cart).reduce((sum, it) => sum + it.final_price, 0);
+      trackInitiateCheckout(cart, checkoutValue);
+    }
+  }, [cart]);
 
   const threshold = storeSettings?.delivery_charge_threshold ?? 999;
   const charge = storeSettings?.delivery_charge ?? 70;

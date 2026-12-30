@@ -38,6 +38,7 @@ const CancelOrderPage = lazy(() => import('./components/CancelOrderPage').then(m
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const SinglePostersPage = lazy(() => import('./components/SinglePostersPage').then(m => ({ default: m.SinglePostersPage })));
 import { initVisitorTracker } from './utils/visitorTracker';
+import { trackViewContent, trackAddToCart, trackPurchase } from './utils/metaPixel';
 import { 
   fetchUserCart, syncUserCart, mergeGuestCart,
   fetchUserWishlist, addToUserWishlist, removeFromUserWishlist,
@@ -193,6 +194,7 @@ function App() {
   });
   const [storeSettings, setStoreSettings] = useState<StoreSettings | null>(null);
   const [completedOrder, setCompletedOrder] = useState<any>(null);
+  const lastTrackedProductIdRef = useRef<string | null>(null);
   
   // Detail state
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(() => {
@@ -571,6 +573,26 @@ function formatDateSafe(dateStr: any): string {
       .then((data) => setStoreSettings(data))
       .catch((err) => console.error("Failed to load store settings:", err));
   }, []);
+
+  // Meta Pixel: ViewContent when opening or landing on a product page
+  useEffect(() => {
+    if (activeTab === 'details' && selectedProduct) {
+      const prodKey = String(selectedProduct.id || (selectedProduct as any)._id || selectedProduct.slug || selectedProduct.title);
+      if (prodKey && lastTrackedProductIdRef.current !== prodKey) {
+        lastTrackedProductIdRef.current = prodKey;
+        trackViewContent(selectedProduct);
+      }
+    } else if (activeTab !== 'details') {
+      lastTrackedProductIdRef.current = null;
+    }
+  }, [activeTab, selectedProduct]);
+
+  // Meta Pixel: Purchase (deduplicated by order_id across both payment-link and standard/COD checkout)
+  useEffect(() => {
+    if (completedOrder) {
+      trackPurchase(completedOrder);
+    }
+  }, [completedOrder]);
 
   // Sync Cart changes back to storage
   const syncCartChanges = async (newCart: Product[]) => {
@@ -1110,6 +1132,7 @@ function formatDateSafe(dateStr: any): string {
     const itemsToAdd: Product[] = Array.from({ length: count }, () => ({ ...product }));
     const newCart = [...cart, ...itemsToAdd];
     syncCartChanges(newCart);
+    trackAddToCart([{ product, quantity: count }]);
     setIsCartDrawerOpen(true);
     showToast(`🛒 Added ${count > 1 ? `${count}x ` : ''}"${product.title}" to Bag!`);
   };
@@ -1132,6 +1155,13 @@ function formatDateSafe(dateStr: any): string {
 
     const newCart = [...cart, ...itemsToAdd];
     syncCartChanges(newCart);
+    trackAddToCart(
+      items.map((it) => ({
+        product: it.product,
+        quantity: it.qty,
+        unitPrice: it.sizePrice
+      }))
+    );
     setIsCartDrawerOpen(true);
     showToast(`🛒 Added ${itemsToAdd.length} items to Bag!`);
   };
