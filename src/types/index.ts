@@ -77,5 +77,6 @@ export interface StoreSettings {
   cod_enabled: boolean;
   upi_enabled?: boolean;
   cod_fee?: number;
+  prepaid_discount_percent?: number;
 }
 

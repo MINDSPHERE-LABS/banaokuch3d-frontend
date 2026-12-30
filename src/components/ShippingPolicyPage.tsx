@@ -5,15 +5,30 @@ import {
   CreditCard, Banknote
 } from 'lucide-react';
 
+import type { StoreSettings } from '../types';
+
 interface ShippingPolicyPageProps {
   onNavigateHome: () => void;
   onExploreProducts?: () => void;
+  storeSettings?: StoreSettings;
 }
 
 export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({ 
   onNavigateHome,
-  onExploreProducts 
+  onExploreProducts,
+  storeSettings
 }) => {
+  const freeThreshold = storeSettings?.delivery_charge_threshold ?? 999;
+  const formattedThreshold = freeThreshold.toLocaleString('en-IN');
+  const deliveryCharge = storeSettings?.delivery_charge ?? 70;
+  const formattedDeliveryCharge = deliveryCharge.toLocaleString('en-IN');
+  const codFee = storeSettings?.cod_fee ?? 40;
+  const formattedCodFee = codFee.toLocaleString('en-IN');
+  const codEnabled = storeSettings?.cod_enabled ?? true;
+  const prepaidDiscountPercent = storeSettings?.prepaid_discount_percent ?? 15;
+  const hasPrepaidDiscount = prepaidDiscountPercent > 0;
+  const hasFreeShipThreshold = freeThreshold > 0;
+
   return (
     <div className="min-h-screen bg-[#fafafa] text-gray-900 select-none flex flex-col">
       {/* 1. Hero Banner with Dark Aesthetic Theme */}
@@ -62,7 +77,9 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
               </div>
               <div className="text-left">
                 <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider block">Threshold</span>
-                <span className="text-xs sm:text-sm font-black text-gray-900">Free Ship Above ₹299</span>
+                <span className="text-xs sm:text-sm font-black text-gray-900">
+                  {hasFreeShipThreshold ? `Free Ship Above ₹${formattedThreshold}` : 'Free Shipping All Orders'}
+                </span>
               </div>
             </div>
 
@@ -72,7 +89,9 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
               </div>
               <div className="text-left">
                 <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider block">Prepaid Bonus</span>
-                <span className="text-xs sm:text-sm font-black text-gray-900">Extra 15% Off</span>
+                <span className="text-xs sm:text-sm font-black text-gray-900">
+                  {hasPrepaidDiscount ? `Extra ${prepaidDiscountPercent}% Off` : 'Zero COD Fee'}
+                </span>
               </div>
             </div>
 
@@ -117,10 +136,18 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
                   <span>🛍️ Free Shipping</span>
                 </h2>
                 <p className="text-sm sm:text-base font-semibold text-gray-800 mt-2 leading-relaxed">
-                  Enjoy <strong className="text-black font-black">free shipping</strong> on all prepaid and COD orders above <span className="text-[#041e42] font-black">₹299</span>.
+                  {hasFreeShipThreshold ? (
+                    <>Enjoy <strong className="text-black font-black">free shipping</strong> on all prepaid{codEnabled ? ' and COD' : ''} orders above <span className="text-[#041e42] font-black">₹{formattedThreshold}</span>.</>
+                  ) : (
+                    <>Enjoy <strong className="text-black font-black">free shipping</strong> on all prepaid{codEnabled ? ' and COD' : ''} orders across India.</>
+                  )}
                 </p>
                 <p className="text-xs sm:text-sm text-gray-600 mt-1 leading-relaxed">
-                  Simply add your favorite 3D printed logos, fine art prints, frames, or collage kits to your shopping cart. Once your cart subtotal reaches ₹299 or more, shipping charges are automatically waived at checkout.
+                  {hasFreeShipThreshold ? (
+                    <>Simply add your favorite 3D printed logos, light boxes, or custom prints to your shopping cart. Once your cart subtotal reaches ₹{formattedThreshold} or more, shipping charges are automatically waived at checkout (standard shipping ₹{formattedDeliveryCharge} below ₹{formattedThreshold}).</>
+                  ) : (
+                    <>Simply add your favorite 3D printed logos, light boxes, or custom prints to your shopping cart — shipping is automatically waived at checkout.</>
+                  )}
                 </p>
               </div>
             </div>
@@ -151,13 +178,17 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-gray-900 mb-2">
-                    Free shipping on orders over ₹299
+                    {hasFreeShipThreshold ? `Free shipping on orders over ₹${formattedThreshold}` : 'Free shipping on all orders'}
                   </h3>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-950 text-xs font-bold mb-3">
-                    <span>✨ Extra 15% off on prepaid orders (PREPAID15)</span>
-                  </div>
+                  {hasPrepaidDiscount && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 text-emerald-950 text-xs font-bold mb-3">
+                      <span>✨ Extra {prepaidDiscountPercent}% off on prepaid orders (PREPAID15)</span>
+                    </div>
+                  )}
                   <p className="text-xs text-gray-600 leading-relaxed">
-                    Pay securely using UPI (Google Pay, PhonePe, Paytm), Credit Cards, Debit Cards, or Netbanking. Apply code <strong>PREPAID15</strong> at checkout for an extra 15% instant discount + ₹0 COD fee + free shipping on orders ₹299 or more.
+                    {hasPrepaidDiscount
+                      ? `Pay securely using UPI (Google Pay, PhonePe, Paytm), Credit Cards, Debit Cards, or Netbanking. Apply code PREPAID15 at checkout for an extra ${prepaidDiscountPercent}% instant discount + ₹0 COD fee${hasFreeShipThreshold ? ` + free shipping on orders ₹${formattedThreshold} or more` : ' + free shipping'}.`
+                      : `Pay securely using UPI (Google Pay, PhonePe, Paytm), Credit Cards, Debit Cards, or Netbanking with ₹0 COD fee${hasFreeShipThreshold ? ` and free shipping on orders ₹${formattedThreshold} or more` : ' and free shipping'}.`}
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-emerald-200/80 text-[11px] font-semibold text-emerald-900">
@@ -174,18 +205,34 @@ export const ShippingPolicyPage: React.FC<ShippingPolicyPageProps> = ({
                       <span>Cash on Delivery (COD)</span>
                     </span>
                     <span className="bg-gray-200 text-gray-800 text-[9.5px] font-bold px-2 py-0.5 rounded-full uppercase">
-                      Pay at Doorstep
+                      {codEnabled ? 'Pay at Doorstep' : 'Currently Unavailable'}
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-gray-900 mb-2">
-                    A nominal ₹80 fee applies to all COD orders
+                    {!codEnabled
+                      ? 'Cash on Delivery is currently paused'
+                      : codFee > 0
+                        ? `A nominal ₹${formattedCodFee} fee applies to all COD orders`
+                        : 'No extra COD handling fee applies'}
                   </h3>
                   <p className="text-xs text-gray-600 leading-relaxed mb-3">
-                    Prefer to pay cash when your parcel arrives? We happily accept COD nationwide. A flat nominal fee of <strong>₹80</strong> is charged by logistics carriers for cash handling and physical courier collection.
+                    {!codEnabled ? (
+                      <>We currently accept prepaid online payments only (UPI, Cards, and Netbanking) for faster priority printing and dispatch.</>
+                    ) : codFee > 0 ? (
+                      <>Prefer to pay cash when your parcel arrives? We happily accept COD nationwide. A flat nominal fee of <strong>₹{formattedCodFee}</strong> is charged by logistics carriers for cash handling and physical courier collection.</>
+                    ) : (
+                      <>Prefer to pay cash when your parcel arrives? We happily accept COD nationwide at ₹0 extra convenience fee.</>
+                    )}
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-gray-200 text-[11px] font-semibold text-gray-600">
-                  💡 Tip: Switch to Prepaid at checkout with code PREPAID15 to save ₹80 COD fee + get 15% OFF!
+                  {codEnabled && codFee > 0 && hasPrepaidDiscount
+                    ? `💡 Tip: Switch to Prepaid at checkout with code PREPAID15 to save ₹${formattedCodFee} COD fee + get ${prepaidDiscountPercent}% OFF!`
+                    : codEnabled && codFee > 0
+                      ? `💡 Tip: Switch to Prepaid at checkout to save the ₹${formattedCodFee} COD fee!`
+                      : hasPrepaidDiscount
+                        ? `💡 Tip: Pay online with code PREPAID15 for an extra ${prepaidDiscountPercent}% OFF!`
+                        : `💡 Tip: Prepaid orders receive priority printing & dispatch.`}
                 </div>
               </div>
             </div>

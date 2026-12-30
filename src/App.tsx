@@ -705,6 +705,7 @@ function formatDateSafe(dateStr: any): string {
   // Flashing Store Offers for Infinite Marquee Scroller below Navbar
   const flashingOffers = useMemo(() => {
     const freeThreshold = storeSettings?.delivery_charge_threshold ?? 999;
+    const prepaidDiscount = storeSettings?.prepaid_discount_percent ?? 15;
     return [
     {
       badge: "MEGA SALE",
@@ -727,8 +728,8 @@ function formatDateSafe(dateStr: any): string {
     {
       badge: "ONLINE OFFER",
       badgeColor: "bg-emerald-600 text-white font-black",
-      highlight: "EXTRA 15% OFF · CODE: PREPAID15",
-      text: "Apply PREPAID15 at checkout for instant 15% off on online payments",
+      highlight: prepaidDiscount > 0 ? `EXTRA ${prepaidDiscount}% OFF · CODE: PREPAID15` : "FAST PRIORITY PREPAID DISPATCH",
+      text: prepaidDiscount > 0 ? `Apply PREPAID15 at checkout for instant ${prepaidDiscount}% off on online payments` : "Pay online via UPI, Cards or NetBanking for ₹0 COD fee",
       icon: Zap,
       iconColor: "text-emerald-400 fill-emerald-400/25",
       glowBg: "bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.35)]"
@@ -743,7 +744,7 @@ function formatDateSafe(dateStr: any): string {
       glowBg: "bg-amber-400/10 border-amber-400/30 shadow-[0_0_8px_rgba(251,191,36,0.25)]"
     }
   ];
-  }, [storeSettings?.delivery_charge_threshold]);
+  }, [storeSettings?.delivery_charge_threshold, storeSettings?.prepaid_discount_percent]);
 
   // Filter products strictly for Category Page view (ensures Wall Sets, Split Posters, Single Posters never bleed into each other)
   const categoryProducts = useMemo(() => {
@@ -1396,6 +1397,9 @@ function formatDateSafe(dateStr: any): string {
     setActiveTab('shipping');
     setSelectedProduct(null);
     setSelectedCategory(null);
+    fetchStoreSettings()
+      .then((data) => setStoreSettings(data))
+      .catch((err) => console.error("Failed to refresh store settings:", err));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -2216,6 +2220,7 @@ function formatDateSafe(dateStr: any): string {
         {activeTab === 'shipping' && (
           <div className="-mx-4 sm:-mx-6 lg:-mx-8 -mt-6 animate-in fade-in duration-300">
             <ShippingPolicyPage 
+              storeSettings={storeSettings || undefined}
               onNavigateHome={() => {
                 setActiveTab('home');
                 setSelectedCategory(null);
