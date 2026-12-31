@@ -93,6 +93,54 @@ const HOME_GIF_CATEGORIES = [
   }
 ];
 
+const CATEGORY_SLUG_MAP: Record<string, string> = {
+  lamps: 'Lamp / Light Box',
+  lamp: 'Lamp / Light Box',
+  'light-box': 'Lamp / Light Box',
+  lightbox: 'Lamp / Light Box',
+  'light-boxes': 'Lamp / Light Box',
+  'lamp-light-box': 'Lamp / Light Box',
+  'lamp / light box': 'Lamp / Light Box',
+  'lamp/light box': 'Lamp / Light Box',
+  'logo-signs': 'Logo Signs',
+  'logo-sign': 'Logo Signs',
+  logos: 'Logo Signs',
+  logo: 'Logo Signs',
+  'logo signs': 'Logo Signs',
+  'custom-name': 'Custom Name / Signs / Logo',
+  'custom-signs': 'Custom Name / Signs / Logo',
+  nameplate: 'Custom Name / Signs / Logo',
+  'custom name / signs / logo': 'Custom Name / Signs / Logo',
+  'custom-3d-prints': 'Custom 3D Prints',
+  'custom-3d': 'Custom 3D Prints',
+  'custom 3d prints': 'Custom 3D Prints',
+  'anime-figures': 'Anime Figures',
+  anime: 'Anime Figures',
+  'anime figures': 'Anime Figures',
+  props: 'Props',
+  prop: 'Props'
+};
+
+function resolveCategoryFromParam(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const key = trimmed.toLowerCase();
+  if (key === 'all' || key === 'all products') return null;
+  return CATEGORY_SLUG_MAP[key] || trimmed;
+}
+
+function categoryToSlug(category: string): string {
+  const lower = category.trim().toLowerCase();
+  if (lower === 'lamp / light box' || lower === 'lamp/light box') return 'lamps';
+  if (lower === 'logo signs' || lower === 'logo sign') return 'logo-signs';
+  if (lower === 'custom name / signs / logo') return 'custom-name';
+  if (lower === 'custom 3d prints') return 'custom-3d-prints';
+  if (lower === 'anime figures' || lower === 'anime figure') return 'anime-figures';
+  if (lower === 'props' || lower === 'prop') return 'props';
+  return lower.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -154,6 +202,9 @@ function App() {
     }
     if (params.has('product') || params.has('p') || window.location.pathname.startsWith('/product/')) {
       return 'details';
+    }
+    if (params.has('category') || params.has('cat')) {
+      return 'category_page';
     }
     const savedTab = sessionStorage.getItem('bk3d_active_tab');
     if (savedTab === 'details') {
@@ -226,8 +277,15 @@ function App() {
   const [loadingMore, setLoadingMore] = useState<boolean>(() => productsList.length === 0);
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Categories & Slidebar Drawer state
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // Categories & Slidebar Drawer state (supports direct URL links like /?category=lamps)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return resolveCategoryFromParam(params.get('category') || params.get('cat'));
+    } catch {
+      return null;
+    }
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [categoriesList, setCategoriesList] = useState<string[]>(["All Products"]);
 
@@ -242,6 +300,14 @@ function App() {
     setHasMore(true);
     setActiveTab('category_page');
     setSidebarOpen(false);
+    try {
+      const targetUrl = nextCategory
+        ? `/?category=${encodeURIComponent(categoryToSlug(nextCategory))}`
+        : '/?page=catalog';
+      if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
+        window.history.pushState({}, '', targetUrl);
+      }
+    } catch (e) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (nextCategory === null) {
@@ -343,8 +409,16 @@ function sanitizeForStorage(obj: any): any {
       const isProductPath = window.location.pathname.startsWith('/product/');
       if (params.has('product') || params.has('p') || isProductPath) {
         try {
-          const targetUrl = activeTab === 'single_posters_categories' ? '/?page=catalog' : '/';
+          const targetUrl = activeTab === 'single_posters_categories'
+            ? '/?page=catalog'
+            : activeTab === 'category_page' && selectedCategory
+              ? `/?category=${encodeURIComponent(categoryToSlug(selectedCategory))}`
+              : '/';
           window.history.replaceState({}, '', targetUrl);
+        } catch (e) {}
+      } else if (activeTab === 'home' && (params.has('category') || params.has('cat'))) {
+        try {
+          window.history.replaceState({}, '', '/');
         } catch (e) {}
       }
     }
@@ -1000,10 +1074,23 @@ function formatDateSafe(dateStr: any): string {
           setActiveTab('home');
         }
       } else {
-        // If URL has no product parameter (e.g. back button clicked), close details view if open
+        // If URL has no product parameter (e.g. back button clicked), sync category or close details view
         if (isInitialUrlChecked.current) {
+          const catParam = params.get('category') || params.get('cat');
           setSelectedProduct(null);
-          setActiveTab((prev) => (prev === 'details' ? (previousTab || 'home') : prev));
+          if (catParam) {
+            setSelectedCategory(resolveCategoryFromParam(catParam));
+            setActiveTab('category_page');
+          } else {
+            setActiveTab((prev) => {
+              if (prev === 'details') return previousTab || 'home';
+              if (prev === 'category_page' && !params.get('page') && !window.location.hash) {
+                setSelectedCategory(null);
+                return 'home';
+              }
+              return prev;
+            });
+          }
         }
       }
       isInitialUrlChecked.current = true;
