@@ -3037,7 +3037,7 @@ function formatDateSafe(dateStr: any): string {
               const threshold = storeSettings?.delivery_charge_threshold ?? 999;
               const charge = storeSettings?.delivery_charge ?? 70;
               const codFee = storeSettings?.cod_fee ?? 40;
-              const shippingCost = subtotal > threshold ? 0 : charge;
+              const shippingCost = subtotal >= threshold ? 0 : charge;
               const codFeeCost = details.paymentMethod === 'Cash on Delivery' ? codFee : 0;
               const grandTotal = subtotal + shippingCost + codFeeCost;
               const orderStatus = details.paymentDetails?.status || 'Processing';
@@ -3097,10 +3097,14 @@ function formatDateSafe(dateStr: any): string {
               };
 
               // Save order to MongoDB database (works for both logged-in and guest checkout)
+              const isCodOrder = details.paymentMethod === 'Cash on Delivery';
               try {
                 await createOrder(token, orderPayload);
               } catch (e) {
                 console.error("Order database persistence failed:", e);
+                if (isCodOrder) {
+                  throw e;
+                }
               }
 
               // Trigger Success Confirmation Popup Modal for COD or verified paid Razorpay Standard Checkout

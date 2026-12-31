@@ -20,6 +20,7 @@ import {
 } from '../utils/coupons';
 import { BrandBuffer } from './BrandBuffer';
 import { trackInitiateCheckout } from '../utils/metaPixel';
+import { getImageUrl, isVideoUrl } from '../utils/image';
 
 declare global {
   interface Window {
@@ -84,8 +85,17 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'razorpay_upi' | 'cod'>('razorpay_upi');
+  const [formError, setFormError] = useState<string | null>(null);
+  const COUPON_DISMISSED_KEY = 'bk3d_coupon_dismissed';
   const [couponInput, setCouponInput] = useState<string>(() => getSavedCouponCode());
-  const [appliedCoupon, setAppliedCoupon] = useState<string>(() => getSavedCouponCode());
+  const [appliedCoupon, setAppliedCoupon] = useState<string>(() => {
+    const saved = getSavedCouponCode();
+    if (saved) return saved;
+    try {
+      if (sessionStorage.getItem(COUPON_DISMISSED_KEY) === '1') return '';
+    } catch {}
+    return 'PREPAID15';
+  });
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
   const hasTrackedCheckoutRef = React.useRef(false);
@@ -109,6 +119,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const codFee = storeSettings?.cod_fee ?? 40;
   const codEnabled = storeSettings?.cod_enabled ?? true;
   const upiEnabled = storeSettings?.upi_enabled ?? true;
+  const prepaidDiscountAllowed = (storeSettings?.prepaid_discount_percent ?? 15) > 0;
 
   const isCodDisabledForCart = cart.some(item => Boolean(item.disable_cod));
   const isCodAvailable = codEnabled && !isCodDisabledForCart;
@@ -126,14 +137,28 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   const groupedCart = groupCalculatedCartItems(calculatedCart);
   const subtotal = calculatedCart.reduce((sum, item) => sum + item.final_price, 0);
   const displayOfferPercent = getCheckoutOfferPercent(calculatedCart);
-  const couponValidation = appliedCoupon
+  const couponValidation = appliedCoupon && prepaidDiscountAllowed
     ? validateCheckoutCoupon(appliedCoupon, subtotal, calculatedCart)
     : { valid: false, discountAmount: 0, effectivePercent: displayOfferPercent, message: '' };
   const couponDiscount = (paymentMethod === 'razorpay_upi' && couponValidation.valid) ? couponValidation.discountAmount : 0;
   const discountedSubtotal = Math.max(0, subtotal - couponDiscount);
-  const shippingCost = calculatedCart.length === 0 ? 0 : (discountedSubtotal > threshold ? 0 : charge);
+  const shippingCost = calculatedCart.length === 0 ? 0 : (discountedSubtotal >= threshold ? 0 : charge);
   const codFeeCost = (calculatedCart.length > 0 && paymentMethod === 'cod' && isCodAvailable) ? codFee : 0;
   const grandTotal = discountedSubtotal + shippingCost + codFeeCost;
+
+  // Keep auto-applied PREPAID15 persisted only when UPI is enabled and discount is active
+  React.useEffect(() => {
+    if (!upiEnabled || !prepaidDiscountAllowed) {
+      if (appliedCoupon === 'PREPAID15') setAppliedCoupon('');
+    } else if (!appliedCoupon && !getSavedCouponCode()) {
+      try {
+        if (sessionStorage.getItem(COUPON_DISMISSED_KEY) !== '1') {
+          setAppliedCoupon('PREPAID15');
+          setCouponInput('PREPAID15');
+        }
+      } catch {}
+    }
+  }, [upiEnabled, prepaidDiscountAllowed]);
 
   const handleApplyCouponCode = (overrideCode?: string) => {
     const codeToTry = (overrideCode ?? couponInput).trim().toUpperCase();
@@ -142,6 +167,9 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       setCouponFeedback(res.message);
       return;
     }
+    try {
+      sessionStorage.removeItem(COUPON_DISMISSED_KEY);
+    } catch {}
     setCouponInput(codeToTry);
     setAppliedCoupon(codeToTry);
     saveCouponCode(codeToTry);
@@ -152,6 +180,9 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   };
 
   const handleRemoveCouponCode = () => {
+    try {
+      sessionStorage.setItem(COUPON_DISMISSED_KEY, '1');
+    } catch {}
     setAppliedCoupon('');
     setCouponInput('');
     setCouponFeedback(null);
@@ -274,37 +305,49 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
     } catch (e) {}
   }, [name, email, phone, address, city, stateVal, pinCode]);
 
+  const showValidationError = (msg: string, fieldName?: string) => {
+    setFormError(msg);
+    if (fieldName) {
+      const el = document.querySelector<HTMLElement>(`[name="${fieldName}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => el.focus({ preventScroll: true }), 200);
+      }
+    }
+  };
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!name.trim()) {
-      alert('Please enter your full name.');
+      showValidationError('Please enter your full name.', 'name');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
-      alert('Please enter a valid email address.');
+      showValidationError('Please enter a valid email address for your order invoice.', 'email');
       return;
     }
     if (!/^\d{10}$/.test(phone)) {
-      alert('Please enter a valid 10-digit mobile number.');
+      showValidationError('Please enter a valid 10-digit WhatsApp mobile number.', 'phone');
       return;
     }
     if (!pinCode.trim() || pinCode.length !== 6) {
-      alert('Please enter a valid 6-digit postal Pin Code.');
+      showValidationError('Please enter a valid 6-digit postal Pin Code.', 'postal-code');
       return;
     }
     if (!city.trim() || !stateVal.trim()) {
-      alert('Please provide your City and State.');
+      showValidationError('Please provide your City and State.', 'city');
       return;
     }
     if (!address.trim() || address.trim().length < 5) {
-      alert('Please provide your complete delivery address starting with Plot/Flat number.');
+      showValidationError('Please enter your complete delivery address (Flat/House no., Street, Landmark).', 'address');
       return;
     }
 
     // Validate missing customization photo/info for custom items in cart
     const missingInfoItem = cart.find(item => Boolean(item.allow_photo_upload && !item.custom_photo));
     if (missingInfoItem) {
-      alert(`⚠️ Please provide required customization information for "${missingInfoItem.title}". Upload your photo before placing the order.`);
+      showValidationError(`Please upload your customization photo for "${missingInfoItem.title}" before placing the order.`);
       return;
     }
 
@@ -334,7 +377,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
     };
 
     if (noPaymentMethodsAvailable) {
-      alert('No payment methods are currently enabled. Please contact support.');
+      showValidationError('No payment methods are currently enabled. Please contact support.');
       return;
     }
 
@@ -353,7 +396,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
         });
       } catch (err: any) {
         console.error('COD order creation failed:', err);
-        alert(err.message || 'Failed to place Cash on Delivery order.');
+        setFormError(err.message || 'Failed to place Cash on Delivery order. Please try again.');
         setIsProcessingPayment(false);
       }
       return;
@@ -573,7 +616,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleFormSubmit} className="w-full flex flex-col lg:flex-row gap-6 text-left animate-in fade-in duration-300">
+    <form onSubmit={handleFormSubmit} noValidate className="w-full flex flex-col lg:flex-row gap-6 pb-24 lg:pb-0 text-left animate-in fade-in duration-300">
       {/* Left side: Checkout Form details */}
       <div className="flex-1 flex flex-col gap-5">
         <button
@@ -582,10 +625,23 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
           className="inline-flex items-center gap-1.5 self-start text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-gray-900 transition-colors cursor-pointer"
         >
           <ArrowLeft size={12} />
-          <span>Back to Cart</span>
+          <span>Back</span>
         </button>
 
-        <h2 className="text-xl font-display font-black text-black">Delivery Details</h2>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h2 className="text-xl font-display font-black text-black">Delivery Details</h2>
+          {couponDiscount > 0 && (
+            <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+              🎉 {appliedCoupon} Applied · Save ₹{couponDiscount.toLocaleString('en-IN')}
+            </span>
+          )}
+        </div>
+
+        {formError && (
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+            {formError}
+          </div>
+        )}
 
         {/* Contact info section */}
         <div className="bg-white border border-gray-150 p-4 rounded-2xl flex flex-col gap-3">
@@ -606,7 +662,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your full name"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                className="w-full bg-white border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
               />
             </div>
           </div>
@@ -623,7 +679,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                className="w-full bg-white border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
               />
             </div>
           </div>
@@ -632,7 +688,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
             <label className="text-[9px] uppercase font-bold text-black">WhatsApp Mobile Number *</label>
             <div className="relative flex items-center">
               <Phone size={13} className="absolute left-3 text-gray-400 pointer-events-none" />
-              <span className="absolute left-8 text-xs font-bold text-gray-700 select-none pointer-events-none">+91</span>
+              <span className="absolute left-8 text-sm sm:text-xs font-bold text-gray-700 select-none pointer-events-none">+91</span>
               <input
                 type="tel"
                 inputMode="numeric"
@@ -644,7 +700,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 value={phone}
                 onChange={(e) => setPhone(extractTenDigitPhone(e.target.value))}
                 placeholder="9876543210"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-16 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                className="w-full bg-white border border-gray-300 text-base sm:text-xs font-semibold pl-16 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
               />
             </div>
             <span className="text-[8.5px] text-gray-500">Order confirmation &amp; tracking updates will be sent to this 10-digit WhatsApp number.</span>
@@ -682,6 +738,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
               <Compass size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
+                inputMode="numeric"
                 name="postal-code"
                 autoComplete="postal-code"
                 required
@@ -690,7 +747,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 value={pinCode}
                 onChange={(e) => setPinCode(e.target.value.replace(/[^0-9]/g, ''))}
                 placeholder="Enter 6-digit Pincode (e.g. 400001)"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                className="w-full bg-white border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
               />
             </div>
             {pincodeStatus && (
@@ -717,7 +774,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City / District"
-                  className="w-full bg-gray-50/60 border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                  className="w-full bg-gray-50/60 border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
                 />
               </div>
             </div>
@@ -737,7 +794,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   value={stateVal}
                   onChange={(e) => setStateVal(e.target.value)}
                   placeholder="State"
-                  className="w-full bg-gray-50/60 border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
+                  className="w-full bg-gray-50/60 border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400"
                 />
               </div>
             </div>
@@ -756,7 +813,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Plot / Flat number, Building Name, Street / Road, Area Landmark"
-                className="w-full bg-white border border-gray-300 text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400 resize-none leading-relaxed"
+                className="w-full bg-white border border-gray-300 text-base sm:text-xs font-semibold pl-8 pr-3 py-2.5 rounded-xl focus:outline-none focus:ring-1 focus:ring-black text-black placeholder-gray-400 resize-none leading-relaxed"
               />
             </div>
             <span className="text-[8.5px] text-gray-500">
@@ -897,6 +954,13 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                   : null;
               return (
               <div key={group.group_id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                {group.thumbnail && !isVideoUrl(group.thumbnail) && (
+                  <img
+                    src={getImageUrl(group.thumbnail)}
+                    alt={group.title}
+                    className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 bg-gray-50"
+                  />
+                )}
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-bold text-gray-950 truncate" title={group.title}>
                     {group.title}
@@ -1076,20 +1140,57 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
           <button
             type="submit"
             disabled={isProcessingPayment || noPaymentMethodsAvailable || calculatedCart.length === 0}
-            className="w-full py-3 bg-[#041E42] text-white rounded-xl text-xs font-bold hover:bg-[#082a56] disabled:bg-gray-400 transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="w-full py-3.5 bg-[#041E42] text-white rounded-xl text-xs font-black uppercase tracking-wide hover:bg-[#082a56] disabled:bg-gray-400 transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <CreditCard size={14} />
             <span>
               {isProcessingPayment
-                ? 'Connecting Payment Gateway...'
+                ? 'Opening Secure Payment...'
                 : paymentMethod === 'razorpay_upi'
-                  ? `Pay ₹${grandTotal.toLocaleString('en-IN')} via Razorpay UPI`
+                  ? `Pay ₹${grandTotal.toLocaleString('en-IN')} Securely (UPI / Card)`
                   : `Place COD Order (₹${grandTotal.toLocaleString('en-IN')})`}
             </span>
           </button>
+
+          {/* Compact Trust Strip */}
+          <div className="flex flex-col gap-1.5 pt-2 border-t border-gray-100 text-[10px] font-semibold text-gray-600">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1 text-emerald-800">
+                <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
+                <span>Verified Razorpay · UPI, GPay, PhonePe, Cards</span>
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-500">
+              Dispatch in 2–4 days · Foam-lined rigid box · Free replacement if damaged in transit
+            </p>
+          </div>
         </div>
       </div>
-      {isProcessingPayment && <BrandBuffer fullScreen message="Connecting Razorpay Payment Gateway..." />}
+
+      {/* Mobile Sticky Bottom Pay Bar */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+        <div className="flex flex-col leading-tight min-w-0">
+          <span className="text-base font-black text-gray-950">₹{grandTotal.toLocaleString('en-IN')}</span>
+          <span className="text-[10px] font-bold text-emerald-700 truncate">
+            {couponDiscount > 0
+              ? `Saved ₹${couponDiscount.toLocaleString('en-IN')} (${appliedCoupon})`
+              : shippingCost === 0
+                ? 'Free delivery included'
+                : paymentMethod === 'cod'
+                  ? `Includes ₹${codFeeCost} COD fee`
+                  : `Includes ₹${shippingCost} delivery`}
+          </span>
+        </div>
+        <button
+          type="submit"
+          disabled={isProcessingPayment || noPaymentMethodsAvailable || calculatedCart.length === 0}
+          className="flex-shrink-0 px-5 py-3 rounded-xl bg-[#041E42] text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all disabled:bg-gray-400 cursor-pointer flex items-center gap-1.5"
+        >
+          <CreditCard size={14} />
+          <span>{isProcessingPayment ? 'Opening...' : paymentMethod === 'razorpay_upi' ? 'Pay Now' : 'Place Order'}</span>
+        </button>
+      </div>
+      {isProcessingPayment && <BrandBuffer fullScreen message="Opening Secure Payment..." />}
     </form>
   );
 };
