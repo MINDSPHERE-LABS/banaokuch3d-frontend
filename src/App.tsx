@@ -42,7 +42,7 @@ import { trackViewContent, trackAddToCart, trackPurchase } from './utils/metaPix
 import { 
   fetchUserCart, syncUserCart, mergeGuestCart,
   fetchUserWishlist, addToUserWishlist, removeFromUserWishlist,
-  createOrder, fetchUserOrders, updateUserProfile
+  createOrder, fetchUserOrders, updateUserProfile, getMe
 } from './api/auth';
 import type { UserProfile } from './api/auth';
 import { 
@@ -592,6 +592,18 @@ function formatDateSafe(dateStr: any): string {
           const wlIds = await fetchUserWishlist(token);
           const clientWl = await toClientWishlist(wlIds);
           setWishlist(clientWl);
+
+          getMe(token)
+            .then((freshProfile) => {
+              if (freshProfile && freshProfile.id) {
+                setUserProfile((prev) => {
+                  const merged = prev ? { ...prev, ...freshProfile } : freshProfile;
+                  localStorage.setItem('bk3d_user', JSON.stringify(merged));
+                  return merged;
+                });
+              }
+            })
+            .catch(() => {});
 
           try {
             const userOrders = await fetchUserOrders(token);
@@ -2783,7 +2795,7 @@ function formatDateSafe(dateStr: any): string {
                     e.preventDefault();
                     if (!token) return;
                     try {
-                      const updatedUser = await updateUserProfile(token, { name: editName, email: editEmail });
+                      const updatedUser = await updateUserProfile(token, { name: editName, email: editEmail, manual_name_update: true });
                       setUserProfile(updatedUser);
                       setIsEditingProfile(false);
                       localStorage.setItem('bk3d_user', JSON.stringify(updatedUser));
@@ -3009,15 +3021,23 @@ function formatDateSafe(dateStr: any): string {
             }}
             storeSettings={storeSettings || undefined}
             onSubmit={async (details) => {
-              // Automatically save user profile name, email, and delivery address for future purchases
+              // Automatically save user profile name (if not manually set in profile), email, and delivery address
               if (token && (details.savedAddress || (details.name && details.name.trim()))) {
-                const currentName = userProfile?.name?.trim();
-                const shouldUpdateName = details.name?.trim() && (!currentName || currentName === 'Guest' || currentName.toLowerCase() === 'guest');
+                const currentName = userProfile?.name?.trim() || '';
+                const isPlaceholderName = !currentName || ['guest', 'user', 'customer'].includes(currentName.toLowerCase());
+                const canAutoUpdateName = !userProfile?.name_set_manually && (
+                  isPlaceholderName ||
+                  userProfile?.name_source === 'whatsapp' ||
+                  userProfile?.name_source === 'order' ||
+                  userProfile?.name_set_manually === false
+                );
+                const shouldUpdateName = Boolean(details.name?.trim() && canAutoUpdateName);
                 try {
                   const updatedUser = await updateUserProfile(token, {
                     name: shouldUpdateName ? details.name.trim() : undefined,
                     email: details.email?.trim() || userProfile?.email || undefined,
-                    saved_address: details.savedAddress
+                    saved_address: details.savedAddress,
+                    manual_name_update: false
                   });
                   if (updatedUser) {
                     setUserProfile(updatedUser);

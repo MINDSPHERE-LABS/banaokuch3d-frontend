@@ -40,6 +40,8 @@ export interface UserProfile {
   name: string;
   email: string;
   phone: string;
+  name_set_manually?: boolean;
+  name_source?: string | null;
   saved_address?: SavedAddress | null;
 }
 
@@ -184,7 +186,7 @@ export async function logoutUser(token: string): Promise<void> {
 
 export async function updateUserProfile(
   token: string,
-  data: { name?: string; email?: string; saved_address?: SavedAddress }
+  data: { name?: string; email?: string; saved_address?: SavedAddress; manual_name_update?: boolean }
 ): Promise<UserProfile> {
   const apiBase = await API_BASE();
   const res = await fetch(`${apiBase}/auth/me`, {
