@@ -68,6 +68,9 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({ order, onC
                   {item.selected_size && (
                     <span className="text-[8.5px] font-bold text-blue-700 block">📐 {item.selected_size}</span>
                   )}
+                  {item.custom_text && (
+                    <span className="text-[8.5px] font-bold text-teal-700 block truncate">✍️ {item.custom_text}</span>
+                  )}
                   {item.custom_photo && (
                     <span className="text-[8.5px] font-bold text-green-700 block">📸 Custom Photo Attached</span>
                   )}

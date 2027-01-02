@@ -350,6 +350,14 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
       showValidationError(`Please upload your customization photo for "${missingInfoItem.title}" before placing the order.`);
       return;
     }
+    const missingTextItem = cart.find(item => {
+      const needsText = item.allow_custom_text === true || (item.allow_custom_text !== false && (/custom\s+names?/i.test(item.title || '') || /custom-names?/i.test(item.slug || '')));
+      return needsText && !(item.custom_text && item.custom_text.trim());
+    });
+    if (missingTextItem) {
+      showValidationError(`Please enter the name(s) to print for "${missingTextItem.title}" before placing the order.`);
+      return;
+    }
 
     // Save address locally for auto-fill on next checkout
     try {
@@ -562,6 +570,7 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
         selected_size: item.selected_size,
         disable_cod: item.disable_cod,
         custom_photo: item.custom_photo || undefined,
+        custom_text: item.custom_text || undefined,
         storage_photo_key: item.custom_photo ? `bk3d_custom_photo_${idx}` : undefined,
         thumbnail: typeof item.thumbnail === 'string' && item.thumbnail.startsWith('data:') ? item.thumbnail.slice(0, 60) + '...' : item.thumbnail
       }));
@@ -987,6 +996,9 @@ export const CheckoutForm: React.FC<CheckoutFormProps> = ({
                     )}
                     {group.custom_photo && (
                       <span className="text-[10px] font-semibold text-blue-700">• Photo attached</span>
+                    )}
+                    {group.custom_text && (
+                      <span className="text-[10px] font-semibold text-teal-700">• Name(s): {group.custom_text}</span>
                     )}
                   </div>
                 </div>

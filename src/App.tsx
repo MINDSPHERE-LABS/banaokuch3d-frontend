@@ -753,6 +753,7 @@ function formatDateSafe(dateStr: any): string {
                   price: getEffectivePrice(it),
                   thumbnail: it.thumbnail,
                   custom_photo: photoFromSession || it.custom_photo || undefined,
+                  custom_text: it.custom_text || undefined,
                   selected_size: it.selected_size
                 };
               }),
@@ -1227,6 +1228,13 @@ function formatDateSafe(dateStr: any): string {
       showToast(`📸 Please upload your photo to customize "${product.title}" before adding to cart.`, 'info');
       return;
     }
+    const needsCustomText = product.allow_custom_text === true || (product.allow_custom_text !== false && (/custom\s+names?/i.test(product.title || '') || /custom-names?/i.test(product.slug || '')));
+    if (needsCustomText && !(product.custom_text && product.custom_text.trim())) {
+      setSelectedProduct(product);
+      setActiveTab('details');
+      showToast(`✍️ Please enter the name(s) to print for "${product.title}" before adding to cart.`, 'info');
+      return;
+    }
     const count = Math.max(1, quantity);
     const itemsToAdd: Product[] = Array.from({ length: count }, () => ({ ...product }));
     const newCart = [...cart, ...itemsToAdd];
@@ -1305,6 +1313,13 @@ function formatDateSafe(dateStr: any): string {
       showToast(`📸 Please upload your photo to customize "${product.title}" before buying.`, 'info');
       return;
     }
+    const needsCustomText = product.allow_custom_text === true || (product.allow_custom_text !== false && (/custom\s+names?/i.test(product.title || '') || /custom-names?/i.test(product.slug || '')));
+    if (needsCustomText && !(product.custom_text && product.custom_text.trim())) {
+      setSelectedProduct(product);
+      setActiveTab('details');
+      showToast(`✍️ Please enter the name(s) to print for "${product.title}" before buying.`, 'info');
+      return;
+    }
     const count = Math.max(1, quantity);
     const items: Product[] = Array.from({ length: count }, () => ({ ...product }));
     setBuyNowItems(items);
@@ -1322,6 +1337,16 @@ function formatDateSafe(dateStr: any): string {
       setSelectedProduct(missingPhotoItem);
       setActiveTab('details');
       showToast(`📸 Please upload your photo for "${missingPhotoItem.title}" before proceeding to checkout.`, 'info');
+      return;
+    }
+    const missingTextItem = cart.find(it => {
+      const needsText = it.allow_custom_text === true || (it.allow_custom_text !== false && (/custom\s+names?/i.test(it.title || '') || /custom-names?/i.test(it.slug || '')));
+      return needsText && !(it.custom_text && it.custom_text.trim());
+    });
+    if (missingTextItem) {
+      setSelectedProduct(missingTextItem);
+      setActiveTab('details');
+      showToast(`✍️ Please enter the name(s) to print for "${missingTextItem.title}" before proceeding to checkout.`, 'info');
       return;
     }
     setBuyNowItems(null);
@@ -2650,6 +2675,9 @@ function formatDateSafe(dateStr: any): string {
                           {group.selected_size && (
                             <span className="text-[10px] font-semibold text-gray-500 block mt-0.5">Size: {group.selected_size}</span>
                           )}
+                          {group.custom_text && (
+                            <span className="text-[10px] font-semibold text-teal-700 block mt-0.5 truncate">Name(s): {group.custom_text}</span>
+                          )}
                           <div className="flex items-center gap-2 mt-1 flex-wrap">
                             {group.is_free ? (
                               <>
@@ -3094,6 +3122,7 @@ function formatDateSafe(dateStr: any): string {
                 offer_applied: it.offer_applied || undefined,
                 thumbnail: it.thumbnail,
                 custom_photo: it.custom_photo,
+                custom_text: it.custom_text,
                 selected_size: it.selected_size
               }));
 

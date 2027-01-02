@@ -79,11 +79,20 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
           list.push({ name: primaryDim, price: basePrice, originalPrice: baseOriginalPrice });
         }
         list.push(
-          ...product.size_variants.map(sv => ({
-            name: sv.name,
-            price: sv.price,
-            originalPrice: sv.original_price ?? null
-          }))
+          ...product.size_variants.map(sv => {
+            const p1 = Number(sv.price || 0);
+            const p2 = Number(sv.original_price || 0);
+            if (p1 > 0 && p2 > 0) {
+              const selling = Math.min(p1, p2);
+              const original = Math.max(p1, p2);
+              return { name: sv.name, price: selling, originalPrice: original > selling ? original : null };
+            }
+            return {
+              name: sv.name,
+              price: p1 > 0 ? p1 : p2,
+              originalPrice: null
+            };
+          })
         );
       }
     }
@@ -113,6 +122,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const REQUIRED_PHOTOS = 1;
   const [customPhotos, setCustomPhotos] = useState<(string | null)[]>(Array(REQUIRED_PHOTOS).fill(null));
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const requiresCustomText =
+    product.allow_custom_text === true ||
+    (product.allow_custom_text !== false && (
+      /custom\s+names?/i.test(product.title || '') ||
+      /custom-names?/i.test(product.slug || '')
+    ));
+  const [customText, setCustomText] = useState('');
+  const [customTextError, setCustomTextError] = useState<string | null>(null);
   const [openAccordion, setOpenAccordion] = useState<number | null>(0);
   const [showOffersModal, setShowOffersModal] = useState(false);
   const [expandedOfferCode, setExpandedOfferCode] = useState<string | null>(null);
@@ -153,6 +170,8 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
     } else {
       setSelectedSize(null);
     }
+    setCustomText('');
+    setCustomTextError(null);
   }, [product, availableSizes]);
 
   const unitPrice = selectedSize ? selectedSize.price : basePrice;
@@ -160,7 +179,7 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const displayActualPrice =
     selectedSize?.originalPrice && selectedSize.originalPrice > unitPrice
       ? selectedSize.originalPrice
-      : baseOriginalPrice;
+      : (baseOriginalPrice > unitPrice ? baseOriginalPrice : 0);
   const hasDiscount = Boolean(displayActualPrice && unitPrice < displayActualPrice);
   const offerSummary = getProductOfferSummary(unitPrice, product.offer_price, basePrice);
 
@@ -295,12 +314,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const getCustomizedProduct = (): Product => {
     const uploadedList = customPhotos.filter((p): p is string => Boolean(p));
     const photoValue = uploadedList.length === 1 ? uploadedList[0] : (uploadedList.length > 1 ? JSON.stringify(uploadedList) : undefined);
+    const trimmedText = customText.trim();
     return {
       ...product,
       price: unitPrice,
       discount_price: null,
       selected_size: selectedSize ? selectedSize.name : undefined,
-      custom_photo: photoValue
+      custom_photo: photoValue,
+      custom_text: trimmedText || undefined
     };
   };
 
@@ -309,7 +330,12 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       setPhotoError('⚠️ Please upload your reference image or design before proceeding.');
       return;
     }
+    if (requiresCustomText && !customText.trim()) {
+      setCustomTextError('Please enter the name(s) you want printed before proceeding.');
+      return;
+    }
     setPhotoError(null);
+    setCustomTextError(null);
     const itemToAdd = getCustomizedProduct();
     action(itemToAdd, quantity);
   };
@@ -584,6 +610,43 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <div className="w-full px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold border border-gray-400 bg-white text-gray-900 text-center">
                     {availableSizes[0]?.name || product.dimensions}
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* Custom Name / Text Input Section */}
+            {requiresCustomText && (
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label htmlFor="custom-print-names-input" className="text-xs sm:text-sm font-bold text-gray-900">
+                    Name(s) to Print <span className="text-red-500">*</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-gray-500">
+                    Comma separated
+                  </span>
+                </div>
+                <textarea
+                  id="custom-print-names-input"
+                  rows={2}
+                  maxLength={300}
+                  value={customText}
+                  onChange={(e) => {
+                    setCustomText(e.target.value);
+                    if (customTextError && e.target.value.trim()) setCustomTextError(null);
+                  }}
+                  placeholder="Enter name(s) to print, e.g. Diana, Mateo, Lucas"
+                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-xs sm:text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 transition-all resize-none ${
+                    customTextError
+                      ? 'border-red-400 focus:ring-red-200'
+                      : 'border-gray-300 focus:border-gray-900 focus:ring-gray-200'
+                  }`}
+                />
+                {customTextError ? (
+                  <p className="mt-1.5 text-[11px] font-semibold text-red-600">{customTextError}</p>
+                ) : (
+                  <p className="mt-1.5 text-[10.5px] text-gray-500">
+                    Add 1 or multiple names separated by commas. We will print the exact spelling entered.
+                  </p>
                 )}
               </div>
             )}

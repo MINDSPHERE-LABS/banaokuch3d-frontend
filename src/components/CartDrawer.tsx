@@ -245,7 +245,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </div>
 
                       {/* Variant Size Badge */}
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className="text-[10px] uppercase font-bold text-gray-500">
                           Size: <span className="text-gray-900 font-black">{group.selected_size || item.selected_size || 'Small 6"'}</span>
                         </span>
@@ -255,6 +255,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </span>
                         )}
                       </div>
+                      {(group.custom_text || item.custom_text) && (
+                        <div className="text-[10px] font-semibold text-teal-800 mt-0.5 truncate">
+                          Name(s): {group.custom_text || item.custom_text}
+                        </div>
+                      )}
 
                       {/* Pricing & Quantity modifier */}
                       <div className="flex items-center justify-between mt-3">

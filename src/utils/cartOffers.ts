@@ -107,6 +107,7 @@ export interface GroupedCartItem {
   thumbnail: string;
   selected_size?: string;
   custom_photo?: string;
+  custom_text?: string;
   is_free: boolean;
   offer_applied?: string;
   original_unit_price: number;
@@ -126,8 +127,9 @@ export function groupCalculatedCartItems(calculatedCart: CartItemCalculated[]): 
     const size = item.selected_size || 'default';
     const isFreeKey = item.is_free ? `free_${item.offer_applied || 'offer'}` : 'paid';
     const customPhotoKey = item.custom_photo ? item.custom_photo.slice(-20) : 'none';
+    const customTextKey = item.custom_text ? item.custom_text.trim().toLowerCase() : 'none';
 
-    const groupKey = `${prodId}_${size}_${isFreeKey}_${customPhotoKey}_${item.original_unit_price}`;
+    const groupKey = `${prodId}_${size}_${isFreeKey}_${customPhotoKey}_${customTextKey}_${item.original_unit_price}`;
 
     if (groupsMap.has(groupKey)) {
       const existing = groupsMap.get(groupKey)!;
@@ -142,6 +144,7 @@ export function groupCalculatedCartItems(calculatedCart: CartItemCalculated[]): 
         thumbnail: item.thumbnail,
         selected_size: item.selected_size,
         custom_photo: item.custom_photo,
+        custom_text: item.custom_text,
         is_free: item.is_free,
         offer_applied: item.offer_applied,
         original_unit_price: item.original_unit_price,

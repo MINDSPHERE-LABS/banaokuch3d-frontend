@@ -36,6 +36,7 @@ export interface Product {
   pinned_to_top?: boolean;
   has_custom_options?: boolean;
   allow_photo_upload?: boolean;
+  allow_custom_text?: boolean;
   allow_size_variants?: boolean;
   enable_a5?: boolean;
   enable_a4?: boolean;
@@ -66,6 +67,7 @@ export interface Product {
   best_value_pack_3_title?: string;
   best_value_pack_3_subtitle?: string;
   custom_photo?: string;
+  custom_text?: string;
   selected_size?: string;
   created_at: string;
   updated_at: string;

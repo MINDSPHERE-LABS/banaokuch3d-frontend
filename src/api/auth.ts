@@ -301,6 +301,7 @@ export interface OrderPayload {
     offer_applied?: string;
     thumbnail?: string;
     custom_photo?: string;
+    custom_text?: string;
     selected_size?: string;
   }>;
   grand_total: number;
