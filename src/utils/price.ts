@@ -15,6 +15,7 @@ type PriceableItem =
       discount_price?: number | null;
       price_a5?: number | null;
       selected_size?: string;
+      custom_text?: string;
     };
 
 /**
@@ -32,7 +33,7 @@ export const getPriceDisplay = (item: PriceableItem): PriceDisplaySummary => {
     typeof item.discount_price === 'number' && item.discount_price > 0 ? item.discount_price : 0;
 
   let sellingPrice = rawPrice;
-  if ('selected_size' in item && item.selected_size && rawPrice > 0) {
+  if ((('selected_size' in item && item.selected_size) || ('custom_text' in item && item.custom_text)) && rawPrice > 0) {
     sellingPrice = rawPrice;
   } else if (
     'price_a5' in item &&

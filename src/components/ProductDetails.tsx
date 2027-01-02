@@ -175,13 +175,33 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   }, [product, availableSizes]);
 
   const unitPrice = selectedSize ? selectedSize.price : basePrice;
-  const totalPrice = unitPrice * quantity;
-  const displayActualPrice =
+  const MAX_CUSTOM_NAMES = 10;
+  const parsedCustomNames = React.useMemo(
+    () =>
+      customText
+        .split(/[,\n]+/)
+        .map((n) => n.trim())
+        .filter(Boolean),
+    [customText]
+  );
+  const nameMultiplier = requiresCustomText && parsedCustomNames.length > 0 ? parsedCustomNames.length : 1;
+  const effectiveItemPrice = unitPrice * nameMultiplier;
+  const totalPrice = effectiveItemPrice * quantity;
+  const perNameActualPrice =
     selectedSize?.originalPrice && selectedSize.originalPrice > unitPrice
       ? selectedSize.originalPrice
       : (baseOriginalPrice > unitPrice ? baseOriginalPrice : 0);
-  const hasDiscount = Boolean(displayActualPrice && unitPrice < displayActualPrice);
-  const offerSummary = getProductOfferSummary(unitPrice, product.offer_price, basePrice);
+  const displayActualPrice = perNameActualPrice > 0 ? perNameActualPrice * nameMultiplier : 0;
+  const hasDiscount = Boolean(displayActualPrice && effectiveItemPrice < displayActualPrice);
+  const baseOfferSummary = getProductOfferSummary(unitPrice, product.offer_price, basePrice);
+  const offerSummary = React.useMemo(() => {
+    if (nameMultiplier === 1) return baseOfferSummary;
+    return {
+      ...baseOfferSummary,
+      lowAsPrice: baseOfferSummary.lowAsPrice * nameMultiplier,
+      savingsAmount: baseOfferSummary.savingsAmount * nameMultiplier
+    };
+  }, [baseOfferSummary, nameMultiplier]);
 
   // ── Offer-aware button price ──────────────────────────────────────────────
   // Apply the same Buy-X-Get-Y-Free formula as the cart, directly on quantity
@@ -219,8 +239,8 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
     // 2. Leftover items (didn't fill a complete pack group) are always paid at regular price
     paidCount += remaining;
 
-    return paidCount * unitPrice;
-  }, [quantity, unitPrice, product, totalPrice]);
+    return paidCount * effectiveItemPrice;
+  }, [quantity, effectiveItemPrice, product, totalPrice]);
 
   const isOfferApplied = Boolean(
     appliedCouponCode &&
@@ -314,14 +334,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const getCustomizedProduct = (): Product => {
     const uploadedList = customPhotos.filter((p): p is string => Boolean(p));
     const photoValue = uploadedList.length === 1 ? uploadedList[0] : (uploadedList.length > 1 ? JSON.stringify(uploadedList) : undefined);
-    const trimmedText = customText.trim();
+    const formattedNames = parsedCustomNames.join(', ');
     return {
       ...product,
-      price: unitPrice,
+      price: effectiveItemPrice,
       discount_price: null,
       selected_size: selectedSize ? selectedSize.name : undefined,
       custom_photo: photoValue,
-      custom_text: trimmedText || undefined
+      custom_text: formattedNames || undefined
     };
   };
 
@@ -330,8 +350,12 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
       setPhotoError('⚠️ Please upload your reference image or design before proceeding.');
       return;
     }
-    if (requiresCustomText && !customText.trim()) {
-      setCustomTextError('Please enter the name(s) you want printed before proceeding.');
+    if (requiresCustomText && parsedCustomNames.length === 0) {
+      setCustomTextError('Please enter at least 1 name to print before proceeding.');
+      return;
+    }
+    if (requiresCustomText && parsedCustomNames.length > MAX_CUSTOM_NAMES) {
+      setCustomTextError(`You can add up to ${MAX_CUSTOM_NAMES} names at once.`);
       return;
     }
     setPhotoError(null);
@@ -485,9 +509,9 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
             </h1>
 
             {/* Pricing Section */}
-            <div className="mb-3 flex items-baseline gap-2.5 select-none">
+            <div className="mb-3 flex items-baseline gap-2.5 flex-wrap select-none">
               <span className="text-2xl sm:text-3xl font-display font-black text-gray-950">
-                ₹{unitPrice.toLocaleString('en-IN')}
+                ₹{effectiveItemPrice.toLocaleString('en-IN')}
               </span>
               {hasDiscount && (
                 <>
@@ -495,9 +519,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                     ₹{displayActualPrice.toLocaleString('en-IN')}
                   </span>
                   <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                    {Math.round(((displayActualPrice - unitPrice) / displayActualPrice) * 100)}% OFF
+                    {Math.round(((displayActualPrice - effectiveItemPrice) / displayActualPrice) * 100)}% OFF
                   </span>
                 </>
+              )}
+              {requiresCustomText && parsedCustomNames.length > 1 && (
+                <span className="text-[11px] font-bold text-slate-600">
+                  ({parsedCustomNames.length} names × ₹{unitPrice.toLocaleString('en-IN')})
+                </span>
               )}
             </div>
 
@@ -621,8 +650,10 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <label htmlFor="custom-print-names-input" className="text-xs sm:text-sm font-bold text-gray-900">
                     Name(s) to Print <span className="text-red-500">*</span>
                   </label>
-                  <span className="text-[10px] font-semibold text-gray-500">
-                    Comma separated
+                  <span className={`text-[10px] font-bold ${parsedCustomNames.length > MAX_CUSTOM_NAMES ? 'text-red-600' : 'text-gray-500'}`}>
+                    {parsedCustomNames.length > 0
+                      ? `${parsedCustomNames.length}/${MAX_CUSTOM_NAMES} ${parsedCustomNames.length === 1 ? 'name' : 'names'}`
+                      : `Up to ${MAX_CUSTOM_NAMES} · ₹${unitPrice.toLocaleString('en-IN')}/name`}
                   </span>
                 </div>
                 <textarea
@@ -631,10 +662,16 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   maxLength={300}
                   value={customText}
                   onChange={(e) => {
-                    setCustomText(e.target.value);
-                    if (customTextError && e.target.value.trim()) setCustomTextError(null);
+                    const val = e.target.value;
+                    setCustomText(val);
+                    const count = val.split(/[,\n]+/).map((n) => n.trim()).filter(Boolean).length;
+                    if (count > MAX_CUSTOM_NAMES) {
+                      setCustomTextError(`You can add up to ${MAX_CUSTOM_NAMES} names at once.`);
+                    } else if (customTextError) {
+                      setCustomTextError(null);
+                    }
                   }}
-                  placeholder="Enter name(s) to print, e.g. Diana, Mateo, Lucas"
+                  placeholder="Enter name(s) separated by commas, e.g. Diana, Mateo, Lucas"
                   className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-xs sm:text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 transition-all resize-none ${
                     customTextError
                       ? 'border-red-400 focus:ring-red-200'
@@ -645,7 +682,9 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
                   <p className="mt-1.5 text-[11px] font-semibold text-red-600">{customTextError}</p>
                 ) : (
                   <p className="mt-1.5 text-[10.5px] text-gray-500">
-                    Add 1 or multiple names separated by commas. We will print the exact spelling entered.
+                    {parsedCustomNames.length > 0
+                      ? `${parsedCustomNames.length} ${parsedCustomNames.length === 1 ? 'name' : 'names'} × ₹${unitPrice.toLocaleString('en-IN')} = ₹${effectiveItemPrice.toLocaleString('en-IN')} (price applies per name)`
+                      : `Price is ₹${unitPrice.toLocaleString('en-IN')} per name. Separate multiple names with commas (max ${MAX_CUSTOM_NAMES}).`}
                   </p>
                 )}
               </div>
